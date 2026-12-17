@@ -1,0 +1,6 @@
+{
+  "name": "Chatzo Voice Chatroom",
+  "description": "Real-time Android voice party chatroom with interactive seats, live messaging, and WebRTC audio pipeline.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

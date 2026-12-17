@@ -1,0 +1,310 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" width="1600" height="800">
+  <defs>
+    <!-- Gold Metallic Gradients -->
+    <linearGradient id="goldGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff8d1"/>
+      <stop offset="25%" stop-color="#ffd700"/>
+      <stop offset="50%" stop-color="#b8860b"/>
+      <stop offset="75%" stop-color="#ffd700"/>
+      <stop offset="100%" stop-color="#805a00"/>
+    </linearGradient>
+    <linearGradient id="goldGrad2" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d4af37"/>
+      <stop offset="30%" stop-color="#fff3a8"/>
+      <stop offset="60%" stop-color="#e6b800"/>
+      <stop offset="100%" stop-color="#996515"/>
+    </linearGradient>
+    <linearGradient id="goldChrome" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fffde6"/>
+      <stop offset="35%" stop-color="#ffd700"/>
+      <stop offset="50%" stop-color="#7a5500"/>
+      <stop offset="55%" stop-color="#ffec80"/>
+      <stop offset="100%" stop-color="#b38600"/>
+    </linearGradient>
+
+    <!-- Deep Royal Purple Metallic Gradients -->
+    <linearGradient id="purpleHull" x1="0%" y1="0%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#0b0114"/>
+      <stop offset="30%" stop-color="#2a0845"/>
+      <stop offset="55%" stop-color="#4e1078"/>
+      <stop offset="75%" stop-color="#1f0433"/>
+      <stop offset="100%" stop-color="#08010f"/>
+    </linearGradient>
+    <linearGradient id="purpleDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07000d"/>
+      <stop offset="50%" stop-color="#1a0429"/>
+      <stop offset="100%" stop-color="#0d0117"/>
+    </linearGradient>
+
+    <!-- Cockpit Glass Gradient -->
+    <linearGradient id="glassGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#1e0933" stop-opacity="0.85"/>
+      <stop offset="40%" stop-color="#3b1559" stop-opacity="0.75"/>
+      <stop offset="70%" stop-color="#0d0217" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#05000a" stop-opacity="0.95"/>
+    </linearGradient>
+
+    <!-- Neon Pink Glow Filters -->
+    <filter id="neonPinkGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="blur1"/>
+      <feGaussianBlur stdDeviation="14" result="blur2"/>
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="blur1"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="neonPinkIntense" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="blur1"/>
+      <feGaussianBlur stdDeviation="18" result="blur2"/>
+      <feColorMatrix type="matrix" values="1 0 0 0 1   0 0.1 0 0 0.2   0 0 1 0 0.8  0 0 0 2 -0.1" result="color"/>
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="blur1"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="goldGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Diamond Pattern Fill for trims -->
+    <pattern id="diamondPattern" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="12" height="12" fill="#e0f2fe"/>
+      <path d="M0 6 L6 0 L12 6 L6 12 Z" fill="#ffffff" stroke="#93c5fd" stroke-width="0.8"/>
+      <circle cx="6" cy="6" r="1.5" fill="#ffffff"/>
+    </pattern>
+  </defs>
+
+  <g id="ChatzoHelicopterRoot">
+    <!-- ========================================== -->
+    <!-- 1. LANDING SKIDS (Gold + Diamonds + Neon)  -->
+    <!-- ========================================== -->
+    <g id="LandingSkids">
+      <!-- Shadow and glow under skids -->
+      <path d="M 430 710 Q 750 725 1250 710" stroke="#ff007f" stroke-width="12" stroke-linecap="round" opacity="0.35" filter="url(#neonPinkGlow)"/>
+
+      <!-- Rear Left Skid Support Pylon -->
+      <path d="M 540 610 L 490 690 L 520 695 L 565 615 Z" fill="url(#goldChrome)" stroke="#ffd700" stroke-width="2"/>
+      <path d="M 520 615 L 480 690" stroke="#000" stroke-width="3"/>
+
+      <!-- Front Left Skid Support Pylon -->
+      <path d="M 980 610 L 1020 695 L 1055 690 L 1010 605 Z" fill="url(#goldChrome)" stroke="#ffd700" stroke-width="2"/>
+      <path d="M 995 612 L 1030 690" stroke="#000" stroke-width="3"/>
+
+      <!-- Right (Far) Skid (Darker perspective gold) -->
+      <path d="M 470 685 Q 850 695 1330 685 Q 1380 675 1400 660 L 1385 655 Q 1360 670 1315 675 Q 850 685 490 675 Q 450 670 430 655 L 415 660 Q 435 675 470 685 Z" fill="#b38600" opacity="0.85"/>
+
+      <!-- Left (Near) Main Skid Bar -->
+      <path d="M 440 710 Q 820 720 1280 710 Q 1345 700 1380 675 L 1365 668 Q 1335 690 1270 698 Q 820 708 460 698 Q 415 690 395 670 L 380 676 Q 405 700 440 710 Z" fill="url(#goldGrad1)" stroke="#ffe066" stroke-width="2.5" filter="url(#goldGlow)"/>
+
+      <!-- Skid Diamond Inlay Strip -->
+      <path d="M 460 705 Q 820 715 1260 705" stroke="url(#diamondPattern)" stroke-width="7" stroke-linecap="round"/>
+
+      <!-- Skid Pink Neon Light Bar -->
+      <path d="M 480 705 Q 820 714 1240 705" stroke="#ff1493" stroke-width="3.5" stroke-linecap="round" filter="url(#neonPinkIntense)"/>
+      <path d="M 480 705 Q 820 714 1240 705" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 2. TAIL BOOM & FENESTRON SHROUDED ROTOR    -->
+    <!-- ========================================== -->
+    <g id="TailBoomSection">
+      <!-- Tail Boom Body Structure -->
+      <path d="M 120 460 Q 300 450 550 480 L 580 560 Q 320 540 180 525 Z" fill="url(#purpleHull)" stroke="url(#goldChrome)" stroke-width="3"/>
+      <!-- Tail Boom Specular Highlight Curve -->
+      <path d="M 150 480 Q 350 470 560 500" stroke="#a855f7" stroke-width="4" opacity="0.6"/>
+
+      <!-- Tail Diagonal Diamond Sashes -->
+      <path d="M 520 475 L 480 545 L 515 550 L 555 480 Z" fill="url(#diamondPattern)" stroke="url(#goldChrome)" stroke-width="2"/>
+      <path d="M 470 485 L 430 540 L 450 542 L 490 487 Z" fill="url(#goldChrome)"/>
+      <path d="M 480 475 L 440 545" stroke="#ff007f" stroke-width="3" filter="url(#neonPinkGlow)"/>
+
+      <!-- Tail Fin (Vertical Stabilizer) -->
+      <path d="M 90 470 L 115 220 Q 125 190 155 195 L 205 210 Q 220 220 215 250 L 195 470 Z" fill="url(#purpleHull)" stroke="url(#goldChrome)" stroke-width="4"/>
+      <!-- Tail Fin Diamond Trim -->
+      <path d="M 115 220 L 155 195 L 205 210 L 198 250 L 125 240 Z" fill="url(#goldChrome)" stroke="#ffe066" stroke-width="2"/>
+      <path d="M 125 228 L 195 240" stroke="url(#diamondPattern)" stroke-width="6"/>
+
+      <!-- Tail Fin Crown Emblem Badge (Neon Pink + Gold) -->
+      <g transform="translate(150, 290)">
+        <polygon points="0,-35 15,-15 35,-30 25,5 -25,5 -35,-30 -15,-15" fill="url(#goldChrome)" stroke="#ff007f" stroke-width="2.5" filter="url(#neonPinkIntense)"/>
+        <circle cx="-35" cy="-30" r="3.5" fill="#fff"/>
+        <circle cx="0" cy="-35" r="4" fill="#fff"/>
+        <circle cx="35" cy="-30" r="3.5" fill="#fff"/>
+        <rect x="-24" y="8" width="48" height="6" rx="2" fill="url(#goldChrome)"/>
+      </g>
+
+      <!-- Tail Fin Neon Outline -->
+      <path d="M 118 225 L 140 450" stroke="#ff007f" stroke-width="3" filter="url(#neonPinkGlow)"/>
+
+      <!-- FENESTRON HOUSING (Circular Ducted Fan) -->
+      <g id="Fenestron">
+        <!-- Outer Gold Ring -->
+        <circle cx="150" cy="520" r="95" fill="url(#goldChrome)" stroke="#ffe066" stroke-width="4" filter="url(#goldGlow)"/>
+        <!-- Diamond Paved Ring Band -->
+        <circle cx="150" cy="520" r="88" fill="none" stroke="url(#diamondPattern)" stroke-width="12"/>
+        <!-- Inner Purple Duct Wall -->
+        <circle cx="150" cy="520" r="80" fill="#0b0114" stroke="#ff007f" stroke-width="4" filter="url(#neonPinkIntense)"/>
+
+        <!-- 10 Gold Fan Blades / Spokes -->
+        <g stroke="url(#goldGrad1)" stroke-width="5" stroke-linecap="round">
+          <line x1="150" y1="520" x2="150" y2="445"/>
+          <line x1="150" y1="520" x2="195" y2="460"/>
+          <line x1="150" y1="520" x2="220" y2="495"/>
+          <line x1="150" y1="520" x2="220" y2="545"/>
+          <line x1="150" y1="520" x2="195" y2="580"/>
+          <line x1="150" y1="520" x2="150" y2="595"/>
+          <line x1="150" y1="520" x2="105" y2="580"/>
+          <line x1="150" y1="520" x2="80" y2="545"/>
+          <line x1="150" y1="520" x2="80" y2="495"/>
+          <line x1="150" y1="520" x2="105" y2="460"/>
+        </g>
+
+        <!-- Center Gold Hub with Neon Center Dot -->
+        <circle cx="150" cy="520" r="22" fill="url(#goldChrome)" stroke="#ffe066" stroke-width="3"/>
+        <circle cx="150" cy="520" r="10" fill="#ff007f" filter="url(#neonPinkGlow)"/>
+        <circle cx="150" cy="520" r="4" fill="#ffffff"/>
+      </g>
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 3. MAIN FUSELAGE HULL (Cabin & Cockpit)    -->
+    <!-- ========================================== -->
+    <g id="MainFuselage">
+      <!-- Main Hull Shape -->
+      <path d="M 520 460 Q 600 370 780 340 L 1050 340 Q 1200 360 1350 430 Q 1480 500 1500 580 Q 1480 620 1380 640 L 980 645 Q 650 640 530 580 Z" fill="url(#purpleHull)" stroke="url(#goldChrome)" stroke-width="4.5"/>
+
+      <!-- Lower Gold Belly Armor Plate -->
+      <path d="M 535 570 Q 750 635 1100 640 L 1350 635 Q 1420 620 1460 590 L 1440 615 Q 1380 642 1280 645 L 600 645 Q 545 610 535 570 Z" fill="url(#goldChrome)" stroke="#ffe066" stroke-width="2"/>
+
+      <!-- Diamond Sashes along Fuselage Lower Edge -->
+      <path d="M 550 560 Q 800 620 1200 625" stroke="url(#diamondPattern)" stroke-width="9" stroke-linecap="round"/>
+      <path d="M 550 565 Q 800 625 1200 630" stroke="#ff007f" stroke-width="3" filter="url(#neonPinkGlow)"/>
+
+      <!-- Top Turbine / Engine Cowling (Dual Gold Turbines with Neon Rings) -->
+      <g id="EngineCowling">
+        <!-- Cowl Base Plate -->
+        <path d="M 580 370 Q 750 300 980 310 L 980 360 Q 750 360 580 370 Z" fill="url(#goldChrome)" stroke="#ffe066" stroke-width="3" filter="url(#goldGlow)"/>
+        <!-- Turbine Air Intake Cylinders with Diamonds -->
+        <ellipse cx="660" cy="340" rx="45" ry="32" fill="url(#purpleDark)" stroke="url(#goldChrome)" stroke-width="5"/>
+        <ellipse cx="660" cy="340" rx="36" ry="24" fill="none" stroke="url(#diamondPattern)" stroke-width="7"/>
+        <ellipse cx="660" cy="340" rx="26" ry="16" fill="#05000a" stroke="#ff007f" stroke-width="3" filter="url(#neonPinkIntense)"/>
+
+        <!-- Cowl Neon Light Strips -->
+        <path d="M 680 315 Q 850 310 970 325" stroke="#ff007f" stroke-width="4.5" stroke-linecap="round" filter="url(#neonPinkIntense)"/>
+        <path d="M 680 315 Q 850 310 970 325" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+      </g>
+
+      <!-- COCKPIT WINDOWS & VIP INTERIOR -->
+      <g id="CockpitAndInterior">
+        <!-- Main Windshield Area -->
+        <path d="M 1030 355 Q 1180 370 1320 435 Q 1420 495 1450 575 L 1260 580 L 1030 580 Z" fill="url(#glassGrad)" stroke="url(#goldChrome)" stroke-width="4.5"/>
+
+        <!-- Windscreen Glass Specular Highlights (Realistic curved reflection) -->
+        <path d="M 1060 375 Q 1200 395 1330 455 Q 1390 495 1410 540" stroke="#ffffff" stroke-width="5" opacity="0.35" stroke-linecap="round"/>
+        <path d="M 1090 390 Q 1220 410 1310 460" stroke="#ffb3d9" stroke-width="2" opacity="0.5"/>
+
+        <!-- VIP Interior Purple Quilted Diamond Seats (Visible through windshield) -->
+        <!-- Front Passenger Seat -->
+        <g transform="translate(1120, 440) scale(0.9)">
+          <path d="M 0 40 Q 5 -10 30 -25 Q 55 -10 60 40 L 50 110 L 10 110 Z" fill="#2d0a4e" stroke="url(#goldGrad1)" stroke-width="2.5"/>
+          <!-- Seat Quilted Diamond Lines -->
+          <line x1="10" y1="10" x2="50" y2="50" stroke="#a855f7" stroke-width="1.5"/>
+          <line x1="50" y1="10" x2="10" y2="50" stroke="#a855f7" stroke-width="1.5"/>
+          <line x1="15" y1="45" x2="45" y2="75" stroke="#a855f7" stroke-width="1.5"/>
+          <line x1="45" y1="45" x2="15" y2="75" stroke="#a855f7" stroke-width="1.5"/>
+          <!-- Headrest Crown Logo -->
+          <polygon points="30,-15 36,-5 44,-12 40,2 20,2 16,-12 24,-5" fill="url(#goldChrome)"/>
+        </g>
+        <!-- Rear VIP Seat -->
+        <g transform="translate(1220, 460) scale(0.85)">
+          <path d="M 0 40 Q 5 -10 30 -25 Q 55 -10 60 40 L 50 110 L 10 110 Z" fill="#1e0538" stroke="url(#goldGrad1)" stroke-width="2"/>
+          <polygon points="30,-15 36,-5 44,-12 40,2 20,2 16,-12 24,-5" fill="url(#goldChrome)"/>
+        </g>
+
+        <!-- Cockpit Window Pillar Dividers (Gold Trim + Diamond Inlay) -->
+        <path d="M 1240 385 L 1260 580" stroke="url(#goldChrome)" stroke-width="6"/>
+        <path d="M 1240 385 L 1260 580" stroke="url(#diamondPattern)" stroke-width="3"/>
+        <path d="M 1030 355 L 1030 580" stroke="url(#goldChrome)" stroke-width="6"/>
+
+        <!-- Middle Passenger Window -->
+        <path d="M 880 390 L 1010 390 L 1010 575 L 880 575 Z" rx="15" fill="url(#glassGrad)" stroke="url(#goldChrome)" stroke-width="4"/>
+        <rect x="886" y="396" width="118" height="173" rx="10" fill="none" stroke="#ff007f" stroke-width="2" opacity="0.6"/>
+      </g>
+
+      <!-- NOSE SECTION: FRONT CROWN EMBLEM & DIAMOND SURROUND -->
+      <g id="NoseCrownSection">
+        <!-- Curved Nose Diamond Mask -->
+        <path d="M 1370 480 Q 1460 530 1485 585 Q 1440 605 1380 600 Z" fill="url(#goldChrome)" stroke="#ffe066" stroke-width="2"/>
+        <path d="M 1385 495 Q 1450 540 1470 580" stroke="url(#diamondPattern)" stroke-width="12" stroke-linecap="round"/>
+        <path d="M 1385 495 Q 1450 540 1470 580" stroke="#ff007f" stroke-width="3" filter="url(#neonPinkGlow)"/>
+
+        <!-- Front Nose Glowing Crown Badge -->
+        <g transform="translate(1440, 550) rotate(15)">
+          <polygon points="0,-22 10,-8 22,-18 16,5 -16,5 -22,-18 -10,-8" fill="url(#goldChrome)" stroke="#ff007f" stroke-width="2.5" filter="url(#neonPinkIntense)"/>
+          <circle cx="-22" cy="-18" r="2.5" fill="#fff"/>
+          <circle cx="0" cy="-22" r="3" fill="#fff"/>
+          <circle cx="22" cy="-18" r="2.5" fill="#fff"/>
+        </g>
+      </g>
+
+      <!-- ======================================================== -->
+      <!-- 4. OFFICIAL "CHATZO" CABIN DOOR & LOGO CARTOUCHE          -->
+      <!-- ======================================================== -->
+      <g id="ChatzoDoorBrand">
+        <!-- Door Outline Frame in Gold & Diamonds -->
+        <rect x="560" y="380" width="300" height="235" rx="28" fill="#140224" stroke="url(#goldChrome)" stroke-width="6"/>
+        <rect x="568" y="388" width="284" height="219" rx="22" fill="none" stroke="url(#diamondPattern)" stroke-width="8"/>
+
+        <!-- Glowing Neon Magenta Box / Cartouche -->
+        <rect x="580" y="400" width="260" height="195" rx="18" fill="none" stroke="#ff007f" stroke-width="4.5" filter="url(#neonPinkIntense)"/>
+        <rect x="580" y="400" width="260" height="195" rx="18" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+
+        <!-- Royal Crown above Chatzo text -->
+        <g transform="translate(710, 455)">
+          <polygon points="0,-32 15,-12 34,-26 24,8 -24,8 -34,-26 -15,-12" fill="url(#goldChrome)" stroke="#ff007f" stroke-width="2" filter="url(#neonPinkGlow)"/>
+          <circle cx="-34" cy="-26" r="3.5" fill="#ffffff"/>
+          <circle cx="-15" cy="-12" r="2.5" fill="#ffd700"/>
+          <circle cx="0" cy="-32" r="4.5" fill="#ffffff"/>
+          <circle cx="15" cy="-12" r="2.5" fill="#ffd700"/>
+          <circle cx="34" cy="-26" r="3.5" fill="#ffffff"/>
+          <!-- Crown base bar -->
+          <rect x="-24" y="10" width="48" height="6" rx="2" fill="url(#goldChrome)" stroke="#ffe066" stroke-width="1"/>
+          <!-- Tiny central diamond on crown base -->
+          <polygon points="0,9 4,13 0,17 -4,13" fill="#ffffff"/>
+        </g>
+
+        <!-- OFFICIAL "Chatzo" TYPOGRAPHY (Bold, Elegant, Glowing) -->
+        <!-- Neon drop-shadow glow layer -->
+        <text x="710" y="525" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Arial Black', sans-serif" font-weight="900" font-size="52" fill="#ff007f" letter-spacing="1" filter="url(#neonPinkIntense)">Chatzo</text>
+        <text x="710" y="525" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Arial Black', sans-serif" font-weight="900" font-size="52" fill="#ff69b4" letter-spacing="1" filter="url(#neonPinkGlow)">Chatzo</text>
+        <!-- Crisp Top White / Gold Chrome Face -->
+        <text x="710" y="525" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Arial Black', sans-serif" font-weight="900" font-size="52" fill="url(#goldChrome)" stroke="#ffffff" stroke-width="1" letter-spacing="1">Chatzo</text>
+
+        <!-- Door Handle (Gold) -->
+        <rect x="830" y="495" width="16" height="30" rx="6" fill="url(#goldChrome)" stroke="#ffd700" stroke-width="1.5"/>
+      </g>
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 5. ROTOR MAST ASSEMBLY (Gold Hub)          -->
+    <!-- ========================================== -->
+    <g id="RotorMast">
+      <rect x="835" y="240" width="30" height="75" fill="url(#goldChrome)" stroke="#ffe066" stroke-width="2"/>
+      <ellipse cx="850" cy="240" rx="35" ry="12" fill="url(#goldChrome)" stroke="#fff" stroke-width="2"/>
+      <!-- Swashplate & Pitch Control Rods -->
+      <line x1="830" y1="265" x2="845" y2="245" stroke="#ffe066" stroke-width="4"/>
+      <line x1="870" y1="265" x2="855" y2="245" stroke="#ffe066" stroke-width="4"/>
+      <!-- Hub Diamond Ring -->
+      <ellipse cx="850" cy="225" rx="42" ry="14" fill="url(#goldGrad1)" stroke="url(#diamondPattern)" stroke-width="6"/>
+      <!-- Center Mast Cap with Glowing Pink Jewel -->
+      <ellipse cx="850" cy="210" rx="20" ry="8" fill="url(#goldChrome)"/>
+      <circle cx="850" cy="210" r="6" fill="#ff007f" filter="url(#neonPinkGlow)"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,675 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with level, coins, diamonds, VIP status, and Official Admin Role & Permissions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uniqueId": { "type": "string", "description": "8-digit Chatzo ID (e.g., 78350001)" },
+        "name": { "type": "string" },
+        "username": { "type": "string" },
+        "avatar": { "type": "string" },
+        "vipTier": { "type": "string" },
+        "vipLevel": { "type": "number" },
+        "level": { "type": "number" },
+        "role": {
+          "type": "string",
+          "enum": ["superadmin", "staff_mod", "agency_owner", "official_host", "host", "official", "user"]
+        },
+        "isOfficialVerified": { "type": "boolean" },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "canBypassRoomLock": { "type": "boolean" },
+            "canForceMute": { "type": "boolean" },
+            "canBanUser": { "type": "boolean" },
+            "canReviewAvatars": { "type": "boolean" },
+            "canAdjustCoins": { "type": "boolean" }
+          }
+        },
+        "assignedBy": { "type": "string", "description": "Admin's 8-digit Chatzo ID" },
+        "referredBy": { "type": "string", "maxLength": 128 },
+        "referredByUniqueId": { "type": "string", "maxLength": 24 },
+        "referredByName": { "type": "string", "maxLength": 100 },
+        "referredByRole": { "type": "string", "enum": ["host", "official"] },
+        "referredAt": { "type": "string", "format": "date-time" },
+        "referredAtMs": { "type": "number" },
+        "commissionBalance": { "type": "number" },
+        "totalReferralEarnings": { "type": "number" },
+        "totalTeamRecharge": { "type": "number" },
+        "payoutMethod": { "type": "string", "enum": ["upi", "bank"] },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "accountHolderName": { "type": "string", "maxLength": 80 },
+        "bankName": { "type": "string", "maxLength": 80 },
+        "accountNumber": { "type": "string", "maxLength": 24 },
+        "ifscCode": { "type": "string", "pattern": "^[A-Z]{4}0[A-Z0-9]{6}$" },
+        "payoutUpdatedAt": { "type": "string", "format": "date-time" },
+        "payoutUpdatedAtMs": { "type": "number" },
+        "isOnline": { "type": "boolean", "description": "Whether the user is currently active/online" },
+        "lastSeenMs": { "type": "number", "description": "Epoch milliseconds when user was last online or went offline" },
+        "lastSeen": { "type": "string", "format": "date-time", "description": "Server timestamp of user's last seen/offline time" },
+        "teamId": { "type": "string", "maxLength": 128 },
+        "teamRole": { "type": "string", "enum": ["Owner", "Admin", "Member"] },
+        "tournamentPoints": { "type": "number" },
+        "followedRoomIds": { "type": "array" },
+        "joinedRoomIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Voice party room with interactive seats and online count.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "onlineCount": { "type": "number" }
+      },
+      "required": ["id", "title"]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Live text and emoji message inside a room.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "text": { "type": "string" },
+        "type": { "type": "string" }
+      },
+      "required": ["userId", "text"]
+    },
+    "VoiceSignal": {
+      "title": "VoiceSignal",
+      "description": "WebRTC SDP offer/answer or ICE candidate signal.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string" },
+        "senderId": { "type": "string" },
+        "targetId": { "type": "string" }
+      },
+      "required": ["type", "senderId", "targetId"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Razorpay coin recharge payment log.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "paymentId": { "type": "string" },
+        "amount": { "type": "number" },
+        "coins": { "type": "number" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "paymentId", "amount", "coins", "status"]
+    },
+    "AdminDiamondGrant": {
+      "title": "AdminDiamondGrant",
+      "description": "Immutable audit log of free official diamond credits granted by Official Master Admin ID 78350001.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "maxLength": 128 },
+        "adminUniqueId": { "type": "string", "pattern": "^78350001$" },
+        "adminName": { "type": "string", "maxLength": 100 },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "recipientUniqueId": { "type": "string", "pattern": "^7835[0-9]{4}$" },
+        "recipientName": { "type": "string", "maxLength": 100 },
+        "recipientAvatar": { "type": "string", "maxLength": 2048 },
+        "amount": { "type": "number" },
+        "previousBalance": { "type": "number" },
+        "newBalance": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminUniqueId", "recipientUid", "recipientUniqueId", "recipientName", "amount", "createdAtMs"]
+    },
+    "PaidRechargeRequest": {
+      "title": "PaidRechargeRequest",
+      "description": "Paid-only UPI / Offline QR recharge request requiring a unique 12-digit UTR and approval by Official Master Admin 78350001.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 24, "description": "8-digit Chatzo ID (7835xxxx)" },
+        "uniqueId": { "type": "string", "maxLength": 24 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userAvatar": { "type": "string", "maxLength": 600 },
+        "packId": { "type": "string", "maxLength": 64 },
+        "amountInr": { "type": "number" },
+        "units": { "type": "number" },
+        "coinsOrDiamondsToCredit": { "type": "number" },
+        "creditTarget": { "type": "string", "enum": ["diamonds", "coins"] },
+        "utr": { "type": "string", "pattern": "^[0-9]{12}$" },
+        "utrNumber": { "type": "string", "pattern": "^[0-9]{12}$" },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "paymentApp": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "pending_verification", "approved", "rejected"] },
+        "rejectionReason": { "type": "string", "maxLength": 200 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "userId", "userName", "packId", "amountInr", "units", "coinsOrDiamondsToCredit", "creditTarget", "utr", "utrNumber", "status", "createdAtMs"]
+    },
+    "RechargeUtr": {
+      "title": "RechargeUtr",
+      "description": "Unique 12-digit UTR registry preventing duplicate replay of UPI receipts.",
+      "type": "object",
+      "properties": {
+        "utr": { "type": "string", "pattern": "^[0-9]{12}$" },
+        "utrNumber": { "type": "string", "pattern": "^[0-9]{12}$" },
+        "requestId": { "type": "string", "maxLength": 64 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 24 },
+        "amountInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "pending_verification", "approved", "rejected"] },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["utr", "requestId", "uid", "amountInr", "status", "createdAtMs"]
+    },
+    "OfficialBroadcast": {
+      "title": "OfficialBroadcast",
+      "description": "Official global announcement sent strictly by Master Admin ID 78350001 to all users' Official Inbox and/or all live chatrooms.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "maxLength": 128 },
+        "adminUniqueId": { "type": "string", "pattern": "^78350001$" },
+        "adminName": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "message": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "category": { "type": "string", "enum": ["event", "update", "offer", "notice"] },
+        "targetScope": { "type": "string", "enum": ["all", "inbox_only", "rooms_only"] },
+        "roomsDeliveredCount": { "type": "number" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminUniqueId", "adminName", "title", "message", "category", "targetScope", "roomsDeliveredCount", "createdAtMs"]
+    },
+    "RazorpayGatewayConfig": {
+      "title": "RazorpayGatewayConfig",
+      "description": "Public Razorpay Checkout Key ID and hosted Razorpay link managed by Official Master Admin 78350001.",
+      "type": "object",
+      "properties": {
+        "keyId": { "type": "string", "pattern": "^rzp_(live|test)_[A-Za-z0-9]{8,40}$" },
+        "merchantName": { "type": "string", "maxLength": 80 },
+        "paymentPageUrl": { "type": "string", "maxLength": 300 },
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["keyId"]
+    },
+    "ReceiverQrPaymentConfig": {
+      "title": "ReceiverQrPaymentConfig",
+      "description": "Official Payment QR-Only configuration managed by Official Master Admin 78350001.",
+      "type": "object",
+      "properties": {
+        "upiId": { "type": "string", "maxLength": 120 },
+        "name": { "type": "string", "maxLength": 80 },
+        "qrLabel": { "type": "string", "maxLength": 80 },
+        "qrImageDataUrl": { "type": "string", "maxLength": 350000 },
+        "merchantCode": { "type": "string", "maxLength": 8 },
+        "mobileNumber": { "type": "string", "maxLength": 16 },
+        "rawQrString": { "type": "string", "maxLength": 512 },
+        "offlineUpiEnabled": { "type": "boolean" }
+      }
+    },
+    "GiftTransaction": {
+      "title": "GiftTransaction",
+      "description": "Immutable atomic gift split ledger recording +20% receiverDiamonds, +10% hostDiamonds (unconditional), and 70% platformShare.",
+      "type": "object",
+      "properties": {
+        "giftTxId": { "type": "string", "maxLength": 64 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "roomTitle": { "type": "string", "maxLength": 120 },
+        "roomHostId": { "type": "string", "maxLength": 128 },
+        "roomHostUniqueId": { "type": "string", "maxLength": 24 },
+        "roomHostName": { "type": "string", "maxLength": 100 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderUniqueId": { "type": "string", "maxLength": 24 },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "receiverId": { "type": "string", "maxLength": 128 },
+        "receiverUniqueId": { "type": "string", "maxLength": 24 },
+        "receiverName": { "type": "string", "maxLength": 100 },
+        "giftId": { "type": "string", "maxLength": 128 },
+        "giftName": { "type": "string", "maxLength": 120 },
+        "giftAmount": { "type": "number" },
+        "receiverDiamonds": { "type": "number" },
+        "hostDiamonds": { "type": "number" },
+        "platformShare": { "type": "number" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "giftTxId",
+        "roomId",
+        "roomHostId",
+        "senderId",
+        "receiverId",
+        "giftId",
+        "giftName",
+        "giftAmount",
+        "receiverDiamonds",
+        "hostDiamonds",
+        "createdAtMs"
+      ]
+    },
+    "ReferralCommission": {
+      "title": "ReferralCommission",
+      "description": "Immutable 10% recharge commission record credited to the buyer's linked Host or Official inviter on post-join recharges.",
+      "type": "object",
+      "properties": {
+        "inviterId": { "type": "string", "maxLength": 128 },
+        "inviterUniqueId": { "type": "string", "maxLength": 24 },
+        "inviterName": { "type": "string", "maxLength": 100 },
+        "inviterRole": { "type": "string", "enum": ["host", "official"] },
+        "buyerId": { "type": "string", "maxLength": 128 },
+        "buyerUniqueId": { "type": "string", "maxLength": 24 },
+        "buyerName": { "type": "string", "maxLength": 100 },
+        "rechargedCoins": { "type": "number" },
+        "commissionCoins": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "currency": { "type": "string", "enum": ["coins", "diamonds"] },
+        "orderId": { "type": "string", "maxLength": 120 },
+        "joinedAtMs": { "type": "number" },
+        "status": { "type": "string", "enum": ["credited"] },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "inviterId",
+        "inviterUniqueId",
+        "inviterName",
+        "inviterRole",
+        "buyerId",
+        "buyerUniqueId",
+        "buyerName",
+        "rechargedCoins",
+        "commissionCoins",
+        "commissionRate",
+        "currency",
+        "orderId",
+        "status",
+        "createdAtMs"
+      ]
+    },
+    "TeamJoinInvite": {
+      "title": "TeamJoinInvite",
+      "description": "Direct team join invitation sent by a Host or Official to an unlinked user.",
+      "type": "object",
+      "properties": {
+        "inviterUid": { "type": "string", "maxLength": 128 },
+        "inviterUniqueId": { "type": "string", "maxLength": 24 },
+        "inviterName": { "type": "string", "maxLength": 100 },
+        "inviterRole": { "type": "string", "enum": ["host", "official"] },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "targetUniqueId": { "type": "string", "maxLength": 24 },
+        "targetName": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["inviterUid", "inviterRole", "targetUid", "status", "createdAtMs"]
+    },
+    "PayoutHistory": {
+      "title": "PayoutHistory",
+      "description": "Manual payout settlement audit record created by Master Admin 78350001.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "maxLength": 128 },
+        "hostUniqueId": { "type": "string", "maxLength": 24 },
+        "hostName": { "type": "string", "maxLength": 100 },
+        "hostRole": { "type": "string", "enum": ["host", "official"] },
+        "amountCoins": { "type": "number" },
+        "amountInr": { "type": "number" },
+        "payoutMethod": { "type": "string", "enum": ["upi", "bank"] },
+        "status": { "type": "string", "enum": ["settled"] },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["hostId", "hostRole", "amountCoins", "payoutMethod", "status", "createdAtMs"]
+    },
+    "GameWinControlConfig": {
+      "title": "GameWinControlConfig",
+      "description": "Live Winning Controller configuration managed strictly by Master Admin 78350001 for Crazy Zoo, Diamond Hunt, Animal Safari, and Rocket Crash.",
+      "type": "object",
+      "properties": {
+        "masterEnabled": { "type": "boolean" },
+        "mode": { "type": "string", "enum": ["strict", "balanced", "promo"] },
+        "games": { "type": "object" },
+        "updatedAtMs": { "type": "number" },
+        "updatedByAdminId": { "type": "string", "pattern": "^78350001$" }
+      },
+      "required": ["masterEnabled", "mode", "games", "updatedAtMs", "updatedByAdminId"]
+    },
+    "GameWinCounter": {
+      "title": "GameWinCounter",
+      "description": "Aggregate live bet, payout, net profit, and rounds counter globally and per game.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "enum": ["global", "crazy_zoo", "diamond_hunt", "animal_safari", "rocket_crash"] },
+        "totalBet": { "type": "number" },
+        "totalPayout": { "type": "number" },
+        "netProfit": { "type": "number" },
+        "roundsPlayed": { "type": "number" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["gameId", "totalBet", "totalPayout", "netProfit", "roundsPlayed", "updatedAtMs"]
+    },
+    "UserDailyGameNetStats": {
+      "title": "UserDailyGameNetStats",
+      "description": "Per-user 24h auto-resetting game net-profit tracker (`dailyCoinsWon - dailyCoinsBet`) powering the daily guardrail.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "maxLength": 16 },
+        "dailyCoinsBet": { "type": "number" },
+        "dailyCoinsWon": { "type": "number" },
+        "totalBet": { "type": "number" },
+        "totalWon": { "type": "number" },
+        "netProfit": { "type": "number" },
+        "roundsPlayed": { "type": "number" },
+        "cycleStartedAtMs": { "type": "number" },
+        "expiresAtMs": { "type": "number" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["dateKey", "dailyCoinsBet", "dailyCoinsWon", "netProfit", "cycleStartedAtMs", "expiresAtMs", "updatedAtMs"]
+    },
+    "SharedGameRound": {
+      "title": "SharedGameRound",
+      "description": "Centrally locked Firestore game round document (immutable once locked) aggregating room bets and locking winning slot or Rocket Crash multiplier.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "maxLength": 80 },
+        "gameId": { "type": "string", "enum": ["crazy_zoo", "diamond_hunt", "animal_safari", "rocket_crash"] },
+        "roundId": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["betting", "locked"] },
+        "betsByOption": { "type": "object" },
+        "totalPoolBet": { "type": "number" },
+        "winningOptionId": { "type": "string" },
+        "winningIds": { "type": "array" },
+        "luckyMode": { "type": "string", "enum": ["none", "top_all", "bottom_multi"] },
+        "crashMultiplier": { "type": "number" },
+        "gridSymbolIds": { "type": "array" },
+        "maxRoundPayoutCap": { "type": "number" },
+        "expectedTotalPayout": { "type": "number" },
+        "lockedAtMs": { "type": "number" },
+        "lockedByUid": { "type": "string" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["roomId", "gameId", "roundId", "status", "totalPoolBet", "updatedAtMs"]
+    },
+    "SharedGameRoundBroadcast": {
+      "title": "SharedGameRoundBroadcast",
+      "description": "Live room-wide broadcast pointer publishing the latest centrally-locked game round outcome to all room players.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "maxLength": 80 },
+        "gameId": { "type": "string", "enum": ["crazy_zoo", "diamond_hunt", "animal_safari", "rocket_crash"] },
+        "roundId": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["locked"] },
+        "totalPoolBet": { "type": "number" },
+        "maxRoundPayoutCap": { "type": "number" },
+        "expectedTotalPayout": { "type": "number" },
+        "lockedAtMs": { "type": "number" },
+        "lockedByUid": { "type": "string" }
+      },
+      "required": ["roomId", "gameId", "roundId", "status", "totalPoolBet", "maxRoundPayoutCap", "expectedTotalPayout", "lockedAtMs", "lockedByUid"]
+    },
+    "TournamentTeam": {
+      "title": "TournamentTeam",
+      "description": "Real-time Chatzo Tournament team with live members, points, and rank.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "logo": { "type": "string", "maxLength": 500000 },
+        "description": { "type": "string", "maxLength": 300 },
+        "state": { "type": "string", "maxLength": 60 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "ownerName": { "type": "string", "maxLength": 100 },
+        "adminIds": { "type": "array" },
+        "members": { "type": "array" },
+        "membersCount": { "type": "number" },
+        "totalTournamentPoints": { "type": "number" },
+        "totalPoints": { "type": "number" },
+        "memberContributions": { "type": "object" },
+        "teamRank": { "type": "number" },
+        "joinPermission": { "type": "string", "enum": ["Request to Join", "Auto-Accept", "Invite Only"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["id", "name", "ownerId", "ownerName", "members", "membersCount", "totalTournamentPoints", "joinPermission"]
+    },
+    "TournamentJoinRequest": {
+      "title": "TournamentJoinRequest",
+      "description": "Real-time Tournament team join request submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "teamId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userAvatar": { "type": "string", "maxLength": 2048 },
+        "chatzoLevel": { "type": "number" },
+        "vipLevel": { "type": "number" },
+        "tournamentPoints": { "type": "number" },
+        "state": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["id", "teamId", "userId", "userName", "status", "createdAtMs"]
+    },
+    "LiveEventCampaign": {
+      "title": "LiveEventCampaign",
+      "description": "Dynamic multi-template Master Event Builder campaign configured by SuperAdmin (Operator ID 78350001).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "rulesText": { "type": "string", "maxLength": 2000 },
+        "templateType": {
+          "type": "string",
+          "enum": ["gifting_leaderboard", "couple_journey", "luxury_recharge", "room_party"]
+        },
+        "themePreset": {
+          "type": "string",
+          "enum": ["royal_purple_gold", "pastel_couple_gold", "emerald_luxury_green"]
+        },
+        "bannerImage": { "type": "string", "maxLength": 500000 },
+        "startDateTimeIst": { "type": "string", "maxLength": 64 },
+        "endDateTimeIst": { "type": "string", "maxLength": 64 },
+        "startTimeMs": { "type": "number" },
+        "endTimeMs": { "type": "number" },
+        "isLive": { "type": "boolean" },
+        "eventGiftIds": { "type": "array" },
+        "mysteryChestThreshold": { "type": "number" },
+        "mysteryChestReward": { "type": "object" },
+        "rechargeMilestones": { "type": "array" },
+        "winnerPrizes": { "type": "object" },
+        "createdByAdminId": { "type": "string", "maxLength": 24 },
+        "createdAtMs": { "type": "number" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["id", "title", "templateType", "themePreset", "isLive", "startTimeMs", "endTimeMs"]
+    },
+    "BubbleShooterActiveGame": {
+      "title": "BubbleShooterActiveGame",
+      "description": "Real-time room-synced Bubble Shooter match state (board grid, active players, stakes, scores up to 25,000 points, and spectator view) stored under rooms/{roomId}/activeGame/bubble_shooter.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "enum": ["bubble_shooter"] },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "matchId": { "type": "string", "maxLength": 128 },
+        "isActive": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "mode": { "type": "string", "enum": ["SINGLE_FREE", "1V1_FREE", "1V1_STAKE"] },
+        "stake": { "type": "number" },
+        "winTarget": { "type": "number" },
+        "hostUid": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 100 },
+        "player1": { "type": "object" },
+        "player2": { "type": "object" },
+        "grid": { "type": "array" },
+        "activeColor": { "type": "string", "enum": ["red", "blue", "green", "yellow", "purple"] },
+        "nextColor": { "type": "string", "enum": ["red", "blue", "green", "yellow", "purple"] },
+        "lastShot": { "type": "object" },
+        "winnerUid": { "type": "string" },
+        "winnerName": { "type": "string" },
+        "startedAtMs": { "type": "number" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["gameId", "roomId", "matchId", "isActive", "status", "mode", "stake", "winTarget", "hostUid", "player1", "grid", "updatedAtMs"]
+    },
+    "RoyalLudoActiveGame": {
+      "title": "RoyalLudoActiveGame",
+      "description": "Real-time room-synced Royal Ludo match state supporting Free/Diamond modes, Classic (4 tokens)/Quick (2 tokens), 1v1/2v2/4p formats, live dice rolling broadcast, exact turn rules, rankings, and house-margin settlement under rooms/{roomId}/activeGames/ludo.",
+      "type": "object",
+      "properties": {
+        "isActive": { "type": "boolean" },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "matchId": { "type": "string", "maxLength": 128 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "hostUid": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["lobby", "playing", "finished"] },
+        "gameMode": { "type": "string", "enum": ["free", "diamond"] },
+        "matchFormat": { "type": "string", "enum": ["1v1", "2v2", "4p"] },
+        "tokenVariant": { "type": "string", "enum": ["classic", "quick"] },
+        "tierId": { "type": "string", "enum": ["free", "elementary", "intermediate", "advanced"] },
+        "stake": { "type": "number" },
+        "prizePot": { "type": "number" },
+        "activeTurn": { "type": "string", "enum": ["red", "green", "yellow", "blue"] },
+        "turnStep": { "type": "string", "enum": ["roll", "move", "animating"] },
+        "hasRolled": { "type": "boolean" },
+        "isRolling": { "type": "boolean" },
+        "rollingByColor": { "type": "string" },
+        "rollingStartedAtMs": { "type": "number" },
+        "diceValue": { "type": "number" },
+        "consecutiveSixes": { "type": "number" },
+        "rollsWithoutSixByColor": { "type": "object" },
+        "turnSeq": { "type": "number" },
+        "statusNote": { "type": "string", "maxLength": 200 },
+        "winnerColor": { "type": "string" },
+        "winnerTeam": { "type": "string" },
+        "seats": { "type": "object" },
+        "boardTokens": { "type": "array" },
+        "rankings": { "type": "array" },
+        "lastMove": { "type": "object" },
+        "lastDiceEvent": { "type": "object" },
+        "lastBroadcast": { "type": "object" },
+        "stakeChargedUids": { "type": "array" },
+        "payoutCreditedUids": { "type": "array" },
+        "houseMarginCredited": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["isActive", "sessionId", "matchId", "roomId", "hostUid", "status", "gameMode", "matchFormat", "stake", "prizePot", "seats", "updatedAtMs"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile document."
+    },
+    "/rooms/{roomId}": {
+      "schema": "Room",
+      "description": "Chatroom document with seats and state."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": "RoomMessage",
+      "description": "Live messages stream in a room."
+    },
+    "/rooms/{roomId}/signals/{signalId}": {
+      "schema": "VoiceSignal",
+      "description": "Real-time P2P WebRTC SDP offers, answers, ICE candidates, and seat moderation signals."
+    },
+    "/rooms/{roomId}/voice_signals/{signalId}": {
+      "schema": "VoiceSignal",
+      "description": "P2P WebRTC signaling messages for voice chat."
+    },
+    "/rooms/{roomId}/activeGame/{gameId}": {
+      "schema": "BubbleShooterActiveGame",
+      "description": "Real-time room-synced active game document (e.g., bubble_shooter) broadcasting live board, players, stakes, and scores to all room users and spectators."
+    },
+    "/rooms/{roomId}/activeGames/{gameId}": {
+      "schema": "SheepFightActiveGame",
+      "description": "Real-time room-synced live mini-games (sheepFight and ludo) broadcasting live lobbies, seats, moves/rolls, and settlement to both players and all room spectators."
+    },
+    "/rooms/{roomId}/activeLudoGame/{gameId}": {
+      "schema": "RoyalLudoActiveGame",
+      "description": "Legacy Royal Ludo match document path (active sessions sync via rooms/{roomId}/activeGames/ludo)."
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Razorpay standard checkout coin recharge transaction records."
+    },
+    "/admin_diamond_grants/{grantId}": {
+      "schema": "AdminDiamondGrant",
+      "description": "Append-only audit log of official free diamond grants issued strictly by Admin ID 78350001."
+    },
+    "/recharge_requests/{requestId}": {
+      "schema": "PaidRechargeRequest",
+      "description": "Paid-only UPI recharge requests awaiting Official Master Admin 78350001 verification."
+    },
+    "/recharge_utrs/{utr}": {
+      "schema": "RechargeUtr",
+      "description": "Deterministic 12-digit UTR lock documents blocking duplicate receipt submissions."
+    },
+    "/official_broadcasts/{broadcastId}": {
+      "schema": "OfficialBroadcast",
+      "description": "Official Chatzo global announcements and events broadcast strictly by Official Admin ID 78350001."
+    },
+    "/official_content/{contentId}": {
+      "schema": "RazorpayGatewayConfig",
+      "description": "Official payment gateway & UPI configuration managed by Official Master Admin ID 78350001."
+    },
+    "/giftTransactions/{giftTxId}": {
+      "schema": "GiftTransaction",
+      "description": "Immutable atomic gift split ledger recording 20% receiverDiamonds, 10% hostDiamonds, and 70% platformShare."
+    },
+    "/referralCommissions/{commissionId}": {
+      "schema": "ReferralCommission",
+      "description": "Immutable 10% post-join recharge commission ledger."
+    },
+    "/teamInvites/{inviteId}": {
+      "schema": "TeamJoinInvite",
+      "description": "Direct team join invitations sent by Host or Official users."
+    },
+    "/payoutHistory/{payoutId}": {
+      "schema": "PayoutHistory",
+      "description": "Host and Official payout settlement log maintained by Master Admin 78350001."
+    },
+    "/game_win_stats/{statId}": {
+      "schema": "GameWinCounter",
+      "description": "Aggregate house bet/payout/net-profit counters globally and per controlled game."
+    },
+    "/users/{userId}/game_daily_stats/{dateKey}": {
+      "schema": "UserDailyGameNetStats",
+      "description": "Per-user auto-resetting 24h daily game net-profit guardrail record (`current` pointer + daily archive)."
+    },
+    "/game_rounds/{roundId}": {
+      "schema": "SharedGameRound",
+      "description": "Centrally-locked shared room game rounds (immutable once status == 'locked')."
+    },
+    "/game_round_broadcasts/{broadcastId}": {
+      "schema": "SharedGameRoundBroadcast",
+      "description": "Room-wide real-time broadcast of each centrally-locked winning slot or Rocket Crash multiplier."
+    },
+    "/tournament_teams/{teamId}": {
+      "schema": "TournamentTeam",
+      "description": "Live Chatzo Tournament teams with real-time member roster and points."
+    },
+    "/tournament_join_requests/{requestId}": {
+      "schema": "TournamentJoinRequest",
+      "description": "Live Tournament team join requests awaiting team owner/admin review."
+    },
+    "/live_events/{eventId}": {
+      "schema": "LiveEventCampaign",
+      "description": "Dynamic multi-template live event campaigns managed by Master Admin 78350001."
+    }
+  }
+}

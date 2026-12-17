@@ -1,0 +1,265 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000">
+  <defs>
+    <!-- Background Space Nebula Gradients -->
+    <radialGradient id="spaceNebula" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#240c4a" stop-opacity="0.9"/>
+      <stop offset="40%" stop-color="#120428" stop-opacity="0.95"/>
+      <stop offset="85%" stop-color="#070114" stop-opacity="1"/>
+    </radialGradient>
+
+    <!-- Metallic Titanium Body Gradient -->
+    <linearGradient id="rocketBodyTitanium" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="18%" stop-color="#f8fafc"/>
+      <stop offset="45%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+
+    <!-- Chrome Gold Accent Gradient -->
+    <linearGradient id="rocketGoldAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff8d1"/>
+      <stop offset="30%" stop-color="#fbbf24"/>
+      <stop offset="65%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+
+    <!-- Cyber Cyan Trim Gradient -->
+    <linearGradient id="cyanNeonTrim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="50%" stop-color="#67e8f9"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+
+    <!-- Lateral Booster Gradients -->
+    <linearGradient id="boosterBody" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="25%" stop-color="#e2e8f0"/>
+      <stop offset="55%" stop-color="#f8fafc"/>
+      <stop offset="80%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Thruster Flame Gradients -->
+    <linearGradient id="thrusterCoreFlame" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="15%" stop-color="#67e8f9"/>
+      <stop offset="40%" stop-color="#38bdf8"/>
+      <stop offset="75%" stop-color="#f59e0b"/>
+      <stop offset="90%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </linearGradient>
+
+    <linearGradient id="boosterFlame" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="20%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#f97316"/>
+      <stop offset="80%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </linearGradient>
+
+    <!-- Cockpit Glass Gradient -->
+    <linearGradient id="cockpitGlass" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="35%" stop-color="#0284c7"/>
+      <stop offset="70%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+
+    <!-- Glow Filters -->
+    <filter id="rocketNeonGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="8" result="blur1"/>
+      <feGaussianBlur stdDeviation="16" result="blur2"/>
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="blur1"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="flameIntenseGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="10" result="flameBlur"/>
+      <feMerge>
+        <feMergeNode in="flameBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Deep Cosmos Background -->
+  <rect width="800" height="1000" rx="36" fill="url(#spaceNebula)"/>
+
+  <!-- Orbital Starlight & Nebular Dust -->
+  <g opacity="0.6">
+    <circle cx="120" cy="180" r="1.5" fill="#ffffff"/>
+    <circle cx="280" cy="90" r="2" fill="#67e8f9"/>
+    <circle cx="680" cy="220" r="1.8" fill="#fde047"/>
+    <circle cx="720" cy="460" r="1.2" fill="#ffffff"/>
+    <circle cx="100" cy="620" r="2.2" fill="#c084fc"/>
+    <circle cx="220" cy="800" r="1.5" fill="#ffffff"/>
+    <circle cx="670" cy="780" r="2" fill="#38bdf8"/>
+    <circle cx="400" cy="60" r="1.6" fill="#f472b6"/>
+  </g>
+
+  <!-- Sci-Fi Technical Grid & Orbit Lines in Background -->
+  <g stroke="#8b5cf6" stroke-width="1" opacity="0.2">
+    <circle cx="400" cy="480" r="320" fill="none" stroke-dasharray="8 12"/>
+    <circle cx="400" cy="480" r="260" fill="none" stroke-dasharray="4 8"/>
+    <line x1="80" y1="480" x2="720" y2="480" stroke-dasharray="6 10"/>
+    <line x1="400" y1="120" x2="400" y2="840" stroke-dasharray="6 10"/>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- LAUNCH PAD & EXHAUST DEFLECTOR GANTRY -->
+  <!-- ========================================== -->
+  <g opacity="0.85">
+    <!-- Base Platform Ellipse -->
+    <ellipse cx="400" cy="820" rx="260" ry="45" fill="#090514" stroke="#06b6d4" stroke-width="2.5" filter="url(#rocketNeonGlow)"/>
+    <ellipse cx="400" cy="820" rx="210" ry="32" fill="#170d30" stroke="#a855f7" stroke-width="1.8"/>
+    <ellipse cx="400" cy="820" rx="150" ry="20" fill="#25124d" stroke="#f59e0b" stroke-width="1.5"/>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- THRUSTER EXHAUST PLUMES & FLAME IGNITION -->
+  <!-- ========================================== -->
+  <g filter="url(#flameIntenseGlow)">
+    <!-- Center Main Stage Exhaust Plume -->
+    <path d="M 360 670 Q 320 780 400 950 Q 480 780 440 670 Z" fill="url(#thrusterCoreFlame)" opacity="0.95"/>
+    <path d="M 375 670 Q 355 760 400 900 Q 445 760 425 670 Z" fill="#ffffff" opacity="0.85"/>
+    <ellipse cx="400" cy="740" rx="28" ry="70" fill="#67e8f9" opacity="0.6"/>
+
+    <!-- Left Lateral Booster Exhaust Flame -->
+    <path d="M 230 655 Q 210 740 250 870 Q 290 740 270 655 Z" fill="url(#boosterFlame)" opacity="0.9"/>
+    <path d="M 240 655 Q 230 720 250 820 Q 270 720 260 655 Z" fill="#ffffff" opacity="0.8"/>
+
+    <!-- Right Lateral Booster Exhaust Flame -->
+    <path d="M 530 655 Q 510 740 550 870 Q 590 740 570 655 Z" fill="url(#boosterFlame)" opacity="0.9"/>
+    <path d="M 540 655 Q 530 720 550 820 Q 570 720 560 655 Z" fill="#ffffff" opacity="0.8"/>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- LEFT LATERAL BOOSTER ROCKET (Stage 1 Core) -->
+  <!-- ========================================== -->
+  <g id="leftBooster">
+    <!-- Booster Aerodynamic Nose Cone -->
+    <path d="M 250 250 L 210 330 L 290 330 Z" fill="url(#rocketGoldAccent)" stroke="#d97706" stroke-width="2"/>
+    <path d="M 250 250 L 245 330 L 255 330 Z" fill="#fff8d1" opacity="0.8"/>
+
+    <!-- Booster Cylindrical Fuel Tank Body -->
+    <rect x="210" y="330" width="80" height="300" rx="6" fill="url(#boosterBody)" stroke="#475569" stroke-width="2"/>
+    <rect x="215" y="340" width="12" height="280" fill="#ffffff" opacity="0.7"/>
+
+    <!-- Booster Decals & Tech Ribs -->
+    <rect x="210" y="420" width="80" height="12" fill="#0284c7"/>
+    <text x="250" y="490" font-family="monospace" font-size="12" font-weight="900" fill="#0f172a" text-anchor="middle" letter-spacing="3" transform="rotate(-90 250 490)">BOOSTER-L</text>
+
+    <!-- Booster Grid Fin / Actuator -->
+    <path d="M 210 370 L 175 390 L 175 425 L 210 415 Z" fill="#1e293b" stroke="#06b6d4" stroke-width="1.5"/>
+
+    <!-- Booster Lower Flare & Engine Nozzle -->
+    <path d="M 210 630 L 195 655 L 305 655 L 290 630 Z" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+    <rect x="225" y="655" width="50" height="18" rx="4" fill="#0f172a" stroke="#d97706" stroke-width="2"/>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- RIGHT LATERAL BOOSTER ROCKET (Stage 1 Core) -->
+  <!-- ========================================== -->
+  <g id="rightBooster">
+    <!-- Booster Aerodynamic Nose Cone -->
+    <path d="M 550 250 L 510 330 L 590 330 Z" fill="url(#rocketGoldAccent)" stroke="#d97706" stroke-width="2"/>
+    <path d="M 550 250 L 545 330 L 555 330 Z" fill="#fff8d1" opacity="0.8"/>
+
+    <!-- Booster Cylindrical Fuel Tank Body -->
+    <rect x="510" y="330" width="80" height="300" rx="6" fill="url(#boosterBody)" stroke="#475569" stroke-width="2"/>
+    <rect x="515" y="340" width="12" height="280" fill="#ffffff" opacity="0.7"/>
+
+    <!-- Booster Decals & Tech Ribs -->
+    <rect x="510" y="420" width="80" height="12" fill="#0284c7"/>
+    <text x="550" y="490" font-family="monospace" font-size="12" font-weight="900" fill="#0f172a" text-anchor="middle" letter-spacing="3" transform="rotate(-90 550 490)">BOOSTER-R</text>
+
+    <!-- Booster Grid Fin / Actuator -->
+    <path d="M 590 370 L 625 390 L 625 425 L 590 415 Z" fill="#1e293b" stroke="#06b6d4" stroke-width="1.5"/>
+
+    <!-- Booster Lower Flare & Engine Nozzle -->
+    <path d="M 510 630 L 495 655 L 605 655 L 590 630 Z" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+    <rect x="525" y="655" width="50" height="18" rx="4" fill="#0f172a" stroke="#d97706" stroke-width="2"/>
+  </g>
+
+  <!-- Interstage Structural Struts (Connecting Boosters to Core) -->
+  <g stroke="#334155" stroke-width="5" stroke-linecap="round">
+    <line x1="290" y1="360" x2="330" y2="370"/>
+    <line x1="290" y1="560" x2="330" y2="570"/>
+    <line x1="510" y1="360" x2="470" y2="370"/>
+    <line x1="510" y1="560" x2="470" y2="570"/>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- MAIN CENTER ROCKET HULL & CREW CAPSULE -->
+  <!-- ========================================== -->
+  <g id="mainRocketCore">
+    <!-- Aerodynamic Nose Cone Fairing -->
+    <path d="M 400 90 C 350 170 330 250 330 330 L 470 330 C 470 250 450 170 400 90 Z" fill="url(#rocketBodyTitanium)" stroke="#cbd5e1" stroke-width="2.5"/>
+    <path d="M 400 90 C 380 170 370 250 370 330 L 380 330 C 380 250 390 170 400 90 Z" fill="#ffffff" opacity="0.9"/>
+
+    <!-- Gold Thermal Heat Shield Nose Tip -->
+    <path d="M 400 90 C 385 120 378 150 375 175 L 425 175 C 422 150 415 120 400 90 Z" fill="url(#rocketGoldAccent)"/>
+
+    <!-- Central Fuselage Main Fuel Tank -->
+    <rect x="330" y="330" width="140" height="320" rx="4" fill="url(#rocketBodyTitanium)" stroke="#64748b" stroke-width="2"/>
+    <rect x="340" y="335" width="18" height="310" fill="#ffffff" opacity="0.85"/>
+
+    <!-- Cockpit Observation Dome / Glass Window -->
+    <ellipse cx="400" cy="245" rx="36" ry="46" fill="#030712" stroke="#06b6d4" stroke-width="4" filter="url(#rocketNeonGlow)"/>
+    <ellipse cx="400" cy="245" rx="30" ry="40" fill="url(#cockpitGlass)"/>
+    <ellipse cx="390" cy="235" rx="12" ry="18" fill="#ffffff" opacity="0.95"/>
+    <ellipse cx="408" cy="255" rx="6" ry="8" fill="#ffffff" opacity="0.75"/>
+
+    <!-- Tech Accent Stripes & Neon Emblems -->
+    <rect x="330" y="340" width="140" height="10" fill="url(#rocketGoldAccent)"/>
+    <rect x="330" y="390" width="140" height="6" fill="#06b6d4"/>
+    <rect x="330" y="520" width="140" height="8" fill="#ec4899"/>
+    <rect x="330" y="590" width="140" height="12" fill="url(#rocketGoldAccent)"/>
+
+    <!-- Central Rocket Identity Badge -->
+    <rect x="360" y="430" width="80" height="34" rx="8" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
+    <text x="400" y="446" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#fbbf24" text-anchor="middle" letter-spacing="1.5">CHATZO</text>
+    <text x="400" y="458" font-family="monospace" font-size="8" font-weight="800" fill="#38bdf8" text-anchor="middle" letter-spacing="2">BOOSTER X</text>
+
+    <!-- Aerodynamic Staging Fins / Wings -->
+    <path d="M 330 580 L 270 650 L 270 665 L 330 650 Z" fill="#1e293b" stroke="#06b6d4" stroke-width="2"/>
+    <path d="M 470 580 L 530 650 L 530 665 L 470 650 Z" fill="#1e293b" stroke="#06b6d4" stroke-width="2"/>
+
+    <!-- Core Engine Engine Bell Mount -->
+    <path d="M 330 650 L 315 675 L 485 675 L 470 650 Z" fill="#1e293b" stroke="#475569" stroke-width="2.5"/>
+    <!-- Triple Heavy Engine Nozzles -->
+    <rect x="345" y="675" width="30" height="20" rx="4" fill="#0f172a" stroke="#d97706" stroke-width="2"/>
+    <rect x="385" y="675" width="30" height="24" rx="4" fill="#0f172a" stroke="#06b6d4" stroke-width="2.5"/>
+    <rect x="425" y="675" width="30" height="20" rx="4" fill="#0f172a" stroke="#d97706" stroke-width="2"/>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- HUD TELEMETRY OVERLAY (High Tech Specs) -->
+  <!-- ========================================== -->
+  <g font-family="monospace" font-size="13" font-weight="800">
+    <!-- Top Header Badge -->
+    <rect x="250" y="24" width="300" height="34" rx="17" fill="#000000" fill-opacity="0.75" stroke="#38bdf8" stroke-width="1.8"/>
+    <circle cx="270" cy="41" r="5" fill="#10b981" filter="url(#rocketNeonGlow)"/>
+    <text x="400" y="46" fill="#38bdf8" text-anchor="middle" font-size="12" letter-spacing="2">🚀 ROCKET BOOSTER MK-IV</text>
+
+    <!-- Left Stats HUD -->
+    <g transform="translate(40, 720)">
+      <rect x="0" y="0" width="130" height="65" rx="10" fill="#000000" fill-opacity="0.75" stroke="#a855f7" stroke-width="1.5"/>
+      <text x="12" y="22" fill="#c084fc" font-size="10">THRUST POWER</text>
+      <text x="12" y="42" fill="#ffffff" font-size="16" font-weight="900">3,450 kN</text>
+      <text x="12" y="56" fill="#10b981" font-size="9">STAGE I READY</text>
+    </g>
+
+    <!-- Right Stats HUD -->
+    <g transform="translate(630, 720)">
+      <rect x="0" y="0" width="130" height="65" rx="10" fill="#000000" fill-opacity="0.75" stroke="#f59e0b" stroke-width="1.5"/>
+      <text x="12" y="22" fill="#fbbf24" font-size="10">FUEL STATUS</text>
+      <text x="12" y="42" fill="#ffffff" font-size="16" font-weight="900">100% FULL</text>
+      <text x="12" y="56" fill="#06b6d4" font-size="9">DIAMOND DROP</text>
+    </g>
+  </g>
+</svg>

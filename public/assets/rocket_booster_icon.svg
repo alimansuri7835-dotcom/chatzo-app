@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 600" width="500" height="600">
+  <defs>
+    <filter id="neonGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="6" result="blur1" />
+      <feGaussianBlur stdDeviation="14" result="blur2" />
+      <feMerge>
+        <feMergeNode in="blur2" />
+        <feMergeNode in="blur1" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="intenseGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <linearGradient id="obsidianBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1035" />
+      <stop offset="25%" stop-color="#2b144b" />
+      <stop offset="55%" stop-color="#0f071f" />
+      <stop offset="85%" stop-color="#080312" />
+      <stop offset="100%" stop-color="#1a0b30" />
+    </linearGradient>
+    <linearGradient id="specularHighlight" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.75" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="transparent" />
+    </linearGradient>
+    <linearGradient id="goldTrim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="35%" stop-color="#f59e0b" />
+      <stop offset="70%" stop-color="#b45309" />
+      <stop offset="100%" stop-color="#fde047" />
+    </linearGradient>
+    <radialGradient id="noseCone" cx="40%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ec4899" />
+      <stop offset="60%" stop-color="#a855f7" />
+      <stop offset="100%" stop-color="#3b0764" />
+    </radialGradient>
+    <radialGradient id="galaxyPorthole" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#c084fc" stop-opacity="0.9" />
+      <stop offset="45%" stop-color="#581c87" />
+      <stop offset="85%" stop-color="#090117" />
+      <stop offset="100%" stop-color="#000000" />
+    </radialGradient>
+    <linearGradient id="thrusterFlame" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="25%" stop-color="#fde047" />
+      <stop offset="60%" stop-color="#ec4899" />
+      <stop offset="100%" stop-color="transparent" />
+    </linearGradient>
+  </defs>
+
+  <!-- Platform -->
+  <g transform="translate(0, 480)">
+    <ellipse cx="250" cy="55" rx="190" ry="32" fill="#030008" opacity="0.8" />
+    <ellipse cx="250" cy="48" rx="180" ry="28" fill="#130826" stroke="#4c1d95" stroke-width="2" />
+    <ellipse cx="250" cy="40" rx="165" ry="24" fill="#0d041c" stroke="#f59e0b" stroke-width="1.5" />
+    <path d="M 110 40 A 150 22 0 0 0 170 48" fill="none" stroke="#ec4899" stroke-width="5" stroke-linecap="round" filter="url(#neonGlow)" />
+    <path d="M 210 50 A 150 22 0 0 0 290 50" fill="none" stroke="#ec4899" stroke-width="5" stroke-linecap="round" filter="url(#neonGlow)" />
+    <path d="M 330 48 A 150 22 0 0 0 390 40" fill="none" stroke="#ec4899" stroke-width="5" stroke-linecap="round" filter="url(#neonGlow)" />
+    <ellipse cx="250" cy="34" rx="140" ry="20" fill="#070210" stroke="#a855f7" stroke-width="2" />
+  </g>
+
+  <!-- Billowing Smoke -->
+  <g transform="translate(0, 390)">
+    <circle cx="160" cy="85" r="50" fill="#7e22ce" opacity="0.75" filter="url(#neonGlow)" />
+    <circle cx="210" cy="95" r="58" fill="#7e22ce" opacity="0.85" filter="url(#neonGlow)" />
+    <circle cx="270" cy="92" r="62" fill="#7e22ce" opacity="0.9" filter="url(#neonGlow)" />
+    <circle cx="330" cy="88" r="52" fill="#7e22ce" opacity="0.8" filter="url(#neonGlow)" />
+    <circle cx="250" cy="60" r="50" fill="#ec4899" opacity="0.85" filter="url(#neonGlow)" />
+    <ellipse cx="250" cy="72" rx="60" ry="20" fill="#ffffff" opacity="0.5" filter="url(#neonGlow)" />
+  </g>
+
+  <!-- Exhaust Flame -->
+  <g transform="translate(245, 290) rotate(32)">
+    <path d="M -30 40 Q -70 140 0 220 Q 70 140 30 40 Z" fill="url(#thrusterFlame)" opacity="0.95" filter="url(#intenseGlow)" />
+    <path d="M -18 38 Q -35 110 0 170 Q 35 110 18 38 Z" fill="#ffffff" opacity="0.95" filter="url(#neonGlow)" />
+  </g>
+
+  <!-- Energy Rings -->
+  <g transform="translate(240, 275) rotate(32)">
+    <ellipse cx="0" cy="50" rx="95" ry="26" fill="none" stroke="#ec4899" stroke-width="4" stroke-dasharray="18 10 32 8" filter="url(#neonGlow)" opacity="0.95" />
+    <ellipse cx="0" cy="75" rx="75" ry="20" fill="none" stroke="#fde047" stroke-width="2.5" stroke-dasharray="24 12" filter="url(#neonGlow)" opacity="0.8" />
+  </g>
+
+  <!-- Rocket Body -->
+  <g transform="translate(250, 220) rotate(35)">
+    <!-- Wings -->
+    <path d="M -48 60 C -115 85 -145 155 -125 185 C -105 180 -75 140 -40 115 Z" fill="url(#obsidianBody)" stroke="url(#goldTrim)" stroke-width="3.5" />
+    <path d="M -125 185 C -145 155 -115 85 -48 60" fill="none" stroke="#ec4899" stroke-width="5" stroke-linecap="round" filter="url(#neonGlow)" />
+    <path d="M 48 60 C 115 85 145 155 125 185 C 105 180 75 140 40 115 Z" fill="url(#obsidianBody)" stroke="url(#goldTrim)" stroke-width="3.5" />
+    <path d="M 125 185 C 145 155 115 85 48 60" fill="none" stroke="#ec4899" stroke-width="5" stroke-linecap="round" filter="url(#neonGlow)" />
+
+    <!-- Thruster Bell -->
+    <path d="M -36 98 L -48 128 L 48 128 L 36 98 Z" fill="url(#goldTrim)" stroke="#fde047" stroke-width="2" />
+    <ellipse cx="0" cy="98" rx="46" ry="11" fill="url(#goldTrim)" stroke="#fde047" stroke-width="2" />
+
+    <!-- Main Fuselage -->
+    <path d="M -46 95 C -56 30 -54 -70 0 -150 C 54 -70 56 30 46 95 Z" fill="url(#obsidianBody)" stroke="url(#goldTrim)" stroke-width="2.5" />
+    <path d="M -42 85 C -50 25 -48 -60 0 -140 C -12 -70 -20 15 -18 85 Z" fill="url(#specularHighlight)" />
+    <path d="M -46 95 C -56 30 -54 -70 0 -150" fill="none" stroke="#ec4899" stroke-width="4" filter="url(#neonGlow)" />
+    <path d="M 46 95 C 56 30 54 -70 0 -150" fill="none" stroke="#ec4899" stroke-width="4" filter="url(#neonGlow)" />
+
+    <!-- Nose Cone -->
+    <path d="M -32 -95 C -25 -135 -14 -165 0 -185 C 14 -165 25 -135 32 -95 Z" fill="url(#noseCone)" stroke="#fde047" stroke-width="2.5" />
+    <circle cx="0" cy="-185" r="7" fill="#ffffff" filter="url(#neonGlow)" />
+    <ellipse cx="0" cy="-95" rx="33" ry="8" fill="url(#goldTrim)" stroke="#fde047" stroke-width="1.5" />
+
+    <!-- Porthole Window -->
+    <g transform="translate(0, -35)">
+      <circle cx="0" cy="0" r="34" fill="url(#goldTrim)" stroke="#fde047" stroke-width="2.5" />
+      <circle cx="0" cy="0" r="28" fill="#1e1035" stroke="#090117" stroke-width="2" />
+      <circle cx="0" cy="0" r="25" fill="url(#galaxyPorthole)" />
+      <path d="M -18 -12 A 25 25 0 0 1 12 -18 A 20 20 0 0 0 -18 -12" fill="#ffffff" opacity="0.6" />
+      <circle cx="-5" cy="-2" r="3.5" fill="#ffffff" filter="url(#neonGlow)" />
+    </g>
+
+    <!-- Crown & CHATZO Typography -->
+    <g transform="translate(0, 36)">
+      <path d="M -16 -12 L -20 2 L 20 2 L 16 -12 L 6 -5 L 0 -15 L -6 -5 Z" fill="#ec4899" stroke="#fde047" stroke-width="1.2" filter="url(#neonGlow)" />
+      <text x="0" y="22" text-anchor="middle" fill="#ec4899" stroke="#fde047" stroke-width="0.8" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="16.5" letter-spacing="2.5" filter="url(#intenseGlow)">CHATZO</text>
+      <text x="0" y="22" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="16.5" letter-spacing="2.5">CHATZO</text>
+    </g>
+  </g>
+
+  <!-- Floating Hearts & Stars -->
+  <g transform="translate(160, 160) scale(1.1)">
+    <path d="M 0 0 C -8 -10 -18 -3 -12 8 C -6 18 0 24 0 24 C 0 24 6 18 12 8 C 18 -3 8 -10 0 0 Z" fill="#ec4899" stroke="#ffffff" stroke-width="1" filter="url(#neonGlow)" opacity="0.95" />
+  </g>
+  <g transform="translate(365, 340) scale(1.2)">
+    <path d="M 0 0 C -8 -10 -18 -3 -12 8 C -6 18 0 24 0 24 C 0 24 6 18 12 8 C 18 -3 8 -10 0 0 Z" fill="#ec4899" stroke="#ffffff" stroke-width="1" filter="url(#neonGlow)" opacity="0.9" />
+  </g>
+  <g transform="translate(220, 115) scale(1.15)">
+    <path d="M 0 -16 Q 0 0 16 0 Q 0 0 0 16 Q 0 0 -16 0 Q 0 0 0 -16 Z" fill="#fde047" filter="url(#neonGlow)" />
+    <circle cx="0" cy="0" r="3" fill="#ffffff" />
+  </g>
+  <g transform="translate(390, 290) scale(1.2)">
+    <path d="M 0 -18 Q 0 0 18 0 Q 0 0 0 18 Q 0 0 -18 0 Q 0 0 0 -18 Z" fill="#fde047" filter="url(#neonGlow)" />
+    <circle cx="0" cy="0" r="3.5" fill="#ffffff" />
+  </g>
+</svg>

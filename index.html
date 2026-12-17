@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Chatzo Voice Chatroom</title>
+    <meta name="description" content="Real-time Android voice party chatroom with interactive seats, live messaging, and WebRTC audio pipeline." />
+    <meta property="og:title" content="Chatzo Voice Chatroom" />
+    <meta property="og:description" content="Real-time Android voice party chatroom with interactive seats, live messaging, and WebRTC audio pipeline." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/assets/aistudio/Gemini_Generated_Image_jthu6yjthu6yjthu_60b34d8f.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#F8FAFC" />
+    <meta name="format-detection" content="telephone=no, email=no, address=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Chatzo" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+      (function () {
+        window.__CHATZO_BUILD_ID__ = '__CHATZO_PAGE_BUILD_ID__';
+        try {
+          var url = new URL(window.location.href);
+          if (url.searchParams.has('_cb')) {
+            url.searchParams.delete('_cb');
+            window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+          }
+        } catch (e) {}
+        function recoverStaleAssets(reason) {
+          try {
+            var key = 'chatzo_boot_recover_ts';
+            var last = Number(window.sessionStorage.getItem(key) || '0');
+            if (last && Date.now() - last < 30000) return;
+            window.sessionStorage.setItem(key, String(Date.now()));
+          } catch (e) {}
+          Promise.resolve()
+            .then(function () {
+              if ('caches' in window) {
+                return caches.keys().then(function (keys) {
+                  return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                });
+              }
+            })
+            .catch(function () {})
+            .then(function () {
+              if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+                return navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  return Promise.all(regs.map(function (r) { return r.update().catch(function () {}); }));
+                });
+              }
+            })
+            .catch(function () {})
+            .then(function () {
+              try {
+                var next = new URL(window.location.href);
+                next.searchParams.set('_cb', String(Date.now()));
+                window.location.replace(next.toString());
+              } catch (e) {
+                window.location.reload();
+              }
+            });
+        }
+        window.addEventListener(
+          'error',
+          function (ev) {
+            var target = ev && ev.target;
+            if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
+              var src = target.src || target.href || '';
+              if (src.indexOf('/assets/') !== -1) {
+                recoverStaleAssets('asset_load_error');
+              }
+            }
+          },
+          true
+        );
+        window.addEventListener('unhandledrejection', function (ev) {
+          var msg = (ev && ev.reason && (ev.reason.message || String(ev.reason))) || '';
+          if (
+            msg.indexOf('Failed to fetch dynamically imported module') !== -1 ||
+            msg.indexOf('Importing a module script failed') !== -1 ||
+            msg.indexOf('Loading chunk') !== -1
+          ) {
+            recoverStaleAssets('chunk_rejection');
+          }
+        });
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F8FAFC] text-[#0F172A] antialiased selection:bg-indigo-500 selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

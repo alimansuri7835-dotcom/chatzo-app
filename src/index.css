@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+:root {
+  --chatzo-bg: #F8FAFC;
+  --chatzo-surface: #FFFFFF;
+  --chatzo-border: #E2E8F0;
+  --chatzo-text: #0F172A;
+  --chatzo-text-muted: #64748B;
+  --chatzo-header-gradient: linear-gradient(135deg, #EEF2FF 0%, #F5F3FF 50%, #ECFEFF 100%);
+  --chatzo-primary-gradient: linear-gradient(135deg, #6366F1, #8B5CF6);
+  --chatzo-card-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+}
+
+body {
+  background-color: var(--chatzo-bg);
+  color: var(--chatzo-text);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.chatzo-light-bg {
+  background-color: #F8FAFC;
+  color: #0F172A;
+}
+
+.chatzo-pastel-header {
+  background: linear-gradient(135deg, #EEF2FF 0%, #F5F3FF 50%, #ECFEFF 100%);
+}
+
+.chatzo-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+}
+
+.chatzo-btn-primary {
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  color: #FFFFFF;
+}
+
+html,
+body,
+.no-scrollbar,
+.chat-scroll-area,
+.party-room-screen,
+.party-room-screen * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar,
+.chat-scroll-area::-webkit-scrollbar,
+.party-room-screen::-webkit-scrollbar,
+.party-room-screen *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.chat-scroll-area {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+}
+
+@keyframes chatzoBannerShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  55% {
+    transform: translateX(280%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(280%) skewX(-20deg);
+  }
+}
+
+@keyframes crazyZooReelScroll {
+  0% {
+    transform: translateY(-50%);
+  }
+  100% {
+    transform: translateY(0%);
+  }
+}
+
+@keyframes crazyZooReelStopBounce {
+  0% {
+    transform: translateY(-14px);
+  }
+  55% {
+    transform: translateY(6px);
+  }
+  80% {
+    transform: translateY(-2px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes crazyZooWinPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translateY(10px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.05) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ludoDiceSpin3D {
+  0% {
+    transform: perspective(240px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1);
+  }
+  25% {
+    transform: perspective(240px) rotateX(110deg) rotateY(90deg) rotateZ(45deg) scale(1.14) translateY(-4px);
+  }
+  50% {
+    transform: perspective(240px) rotateX(220deg) rotateY(190deg) rotateZ(120deg) scale(1.18) translateY(-6px);
+  }
+  75% {
+    transform: perspective(240px) rotateX(310deg) rotateY(280deg) rotateZ(240deg) scale(1.1) translateY(-3px);
+  }
+  100% {
+    transform: perspective(240px) rotateX(360deg) rotateY(360deg) rotateZ(360deg) scale(1);
+  }
+}
+
+@keyframes ludoDiceLandPop {
+  0% {
+    transform: scale(1.18) translateY(-3px);
+  }
+  45% {
+    transform: scale(0.92) translateY(1px);
+  }
+  75% {
+    transform: scale(1.04) translateY(-1px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ludoPawnHop {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  45% {
+    transform: translate(-50%, -76%) scale(1.24);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes ludoCubeSpinTumble {
+  0% {
+    transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateY(0) scale(1);
+  }
+  20% {
+    transform: rotateX(140deg) rotateY(110deg) rotateZ(40deg) translateY(-14px) scale(1.18);
+  }
+  45% {
+    transform: rotateX(290deg) rotateY(230deg) rotateZ(110deg) translateY(-8px) scale(1.14);
+  }
+  70% {
+    transform: rotateX(430deg) rotateY(350deg) rotateZ(190deg) translateY(-2px) scale(1.06);
+  }
+  85% {
+    transform: rotateX(540deg) rotateY(460deg) rotateZ(250deg) translateY(2px) scale(0.96);
+  }
+  100% {
+    transform: rotateX(720deg) rotateY(720deg) rotateZ(360deg) translateY(0) scale(1);
+  }
+}
+
+
+

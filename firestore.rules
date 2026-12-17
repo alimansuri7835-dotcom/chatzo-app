@@ -1,0 +1,997 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions for Official Admin Role & Permissions System
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Guarantees only request.auth user with role == 'superadmin' (or Master Admin) has Super Admin authority
+    function isSuperAdmin() {
+      return isAuthenticated() && (
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superadmin'
+        ) ||
+        (
+          request.auth.token.email == "alimansuri7835@gmail.com" &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    // Strict Official Diamond Grant Gate: ONLY Official Admin ID 78350001
+    function isOfficialMasterAdmin78350001() {
+      return isAuthenticated() && (
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.uniqueId == '78350001'
+        ) || (
+          request.auth.token.email == "alimansuri7835@gmail.com" &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function isValidAdminDiamondGrant(data) {
+      return data.keys().hasAll([
+        'adminUid',
+        'adminUniqueId',
+        'recipientUid',
+        'recipientUniqueId',
+        'recipientName',
+        'amount',
+        'createdAtMs'
+      ]) &&
+      data.adminUid is string &&
+      data.adminUid == request.auth.uid &&
+      data.adminUniqueId is string &&
+      data.adminUniqueId == '78350001' &&
+      data.recipientUid is string &&
+      data.recipientUid.size() >= 1 &&
+      data.recipientUid.size() <= 128 &&
+      data.recipientUniqueId is string &&
+      data.recipientUniqueId.matches('^7835[0-9]{4}$') &&
+      data.recipientName is string &&
+      data.recipientName.size() >= 1 &&
+      data.recipientName.size() <= 100 &&
+      data.amount is int &&
+      data.amount > 0 &&
+      (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+      data.createdAtMs is int &&
+      data.createdAtMs > 0;
+    }
+
+    function isValidPaidRechargeRequestCreate(requestId, data) {
+      return data.keys().hasAll([
+        'uid',
+        'userName',
+        'amountInr',
+        'units',
+        'creditTarget',
+        'utr',
+        'status',
+        'createdAtMs'
+      ]) &&
+      data.uid is string &&
+      data.uid == request.auth.uid &&
+      data.uid.size() >= 1 &&
+      data.uid.size() <= 128 &&
+      data.userName is string &&
+      data.userName.size() >= 1 &&
+      data.userName.size() <= 100 &&
+      data.amountInr is int &&
+      data.amountInr >= 10 &&
+      data.amountInr <= 500000 &&
+      data.units is int &&
+      data.units > 0 &&
+      data.units <= 50000000 &&
+      (!('coinsOrDiamondsToCredit' in data) || (
+        data.coinsOrDiamondsToCredit is int &&
+        data.coinsOrDiamondsToCredit == data.units
+      )) &&
+      data.creditTarget in ['diamonds', 'coins'] &&
+      data.utr is string &&
+      data.utr.matches('^[0-9]{12}$') &&
+      (!('utrNumber' in data) || (
+        data.utrNumber is string &&
+        data.utrNumber == data.utr
+      )) &&
+      requestId == ('UPI_' + data.utr) &&
+      data.status in ['pending', 'pending_verification'] &&
+      (!('userId' in data) || (data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 24)) &&
+      (!('uniqueId' in data) || (data.uniqueId is string && data.uniqueId.size() <= 24)) &&
+      (!('packId' in data) || (data.packId is string && data.packId.size() >= 1 && data.packId.size() <= 64)) &&
+      (!('userAvatar' in data) || (data.userAvatar is string && data.userAvatar.size() <= 600)) &&
+      (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 120)) &&
+      (!('paymentApp' in data) || (data.paymentApp is string && data.paymentApp.size() <= 40)) &&
+      (!('createdAt' in data) || data.createdAt is timestamp) &&
+      (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+      data.createdAtMs is int &&
+      data.createdAtMs > 0;
+    }
+
+    function isValidPaidRechargeAdminReview(newData, oldData) {
+      return oldData.status in ['pending', 'pending_verification'] &&
+      newData.status in ['approved', 'rejected'] &&
+      newData.uid == oldData.uid &&
+      newData.utr == oldData.utr &&
+      newData.amountInr == oldData.amountInr &&
+      newData.units == oldData.units &&
+      newData.creditTarget == oldData.creditTarget &&
+      (!('rejectionReason' in newData) || (newData.rejectionReason is string && newData.rejectionReason.size() <= 200));
+    }
+
+    function isValidOfficialBroadcast(broadcastId, data) {
+      return broadcastId.matches('^[a-zA-Z0-9_\\-]{4,80}$') &&
+      data.keys().hasAll([
+        'adminUid',
+        'adminUniqueId',
+        'adminName',
+        'title',
+        'message',
+        'category',
+        'targetScope',
+        'roomsDeliveredCount',
+        'createdAtMs'
+      ]) &&
+      data.keys().hasOnly([
+        'adminUid',
+        'adminUniqueId',
+        'adminName',
+        'title',
+        'message',
+        'category',
+        'targetScope',
+        'roomsDeliveredCount',
+        'createdAtMs',
+        'createdAt'
+      ]) &&
+      data.adminUid is string &&
+      data.adminUid == request.auth.uid &&
+      data.adminUid.size() <= 128 &&
+      data.adminUniqueId is string &&
+      data.adminUniqueId == '78350001' &&
+      data.adminName is string &&
+      data.adminName.size() >= 1 &&
+      data.adminName.size() <= 80 &&
+      data.title is string &&
+      data.title.size() >= 2 &&
+      data.title.size() <= 80 &&
+      data.message is string &&
+      data.message.size() >= 3 &&
+      data.message.size() <= 500 &&
+      data.category in ['event', 'update', 'offer', 'notice'] &&
+      data.targetScope in ['all', 'inbox_only', 'rooms_only'] &&
+      data.roomsDeliveredCount is int &&
+      data.roomsDeliveredCount >= 0 &&
+      data.roomsDeliveredCount <= 1000 &&
+      data.createdAtMs is int &&
+      data.createdAtMs > 0;
+    }
+
+    function isValidGiftTransaction(giftTxId, data) {
+      return giftTxId.matches('^gtx_[0-9]+_[a-z0-9]{4,12}$') &&
+      data.keys().hasAll([
+        'giftTxId',
+        'roomId',
+        'roomHostId',
+        'senderId',
+        'receiverId',
+        'giftId',
+        'giftName',
+        'giftAmount',
+        'receiverDiamonds',
+        'hostDiamonds',
+        'createdAtMs'
+      ]) &&
+      data.giftTxId is string &&
+      data.giftTxId == giftTxId &&
+      data.roomId is string &&
+      data.roomId.size() <= 128 &&
+      data.roomHostId is string &&
+      data.roomHostId.size() <= 128 &&
+      data.senderId is string &&
+      data.senderId == request.auth.uid &&
+      data.receiverId is string &&
+      data.receiverId.size() >= 1 &&
+      data.receiverId.size() <= 128 &&
+      data.giftId is string &&
+      data.giftId.size() >= 1 &&
+      data.giftId.size() <= 128 &&
+      data.giftName is string &&
+      data.giftName.size() >= 1 &&
+      data.giftName.size() <= 120 &&
+      data.giftAmount is int &&
+      data.giftAmount >= 0 &&
+      data.receiverDiamonds is int &&
+      data.receiverDiamonds >= 0 &&
+      data.receiverDiamonds <= data.giftAmount &&
+      data.hostDiamonds is int &&
+      data.hostDiamonds >= 0 &&
+      data.hostDiamonds <= data.giftAmount &&
+      (!('platformShare' in data) || (data.platformShare is int && data.platformShare >= 0)) &&
+      data.createdAtMs is int &&
+      data.createdAtMs > 0;
+    }
+
+    function isValidRoleValue(role) {
+      return role in ['superadmin', 'staff_mod', 'agency_owner', 'official_host', 'host', 'official', 'user'];
+    }
+
+    function isReferralEligibleInviterDoc(data) {
+      return 'role' in data && data.role in ['host', 'official', 'official_host'];
+    }
+
+    function isValidPermissionsMap(perms) {
+      return perms is map &&
+        (!('canBypassRoomLock' in perms) || perms.canBypassRoomLock is bool) &&
+        (!('canForceMute' in perms) || perms.canForceMute is bool) &&
+        (!('canBanUser' in perms) || perms.canBanUser is bool) &&
+        (!('canReviewAvatars' in perms) || perms.canReviewAvatars is bool) &&
+        (!('canAdjustCoins' in perms) || perms.canAdjustCoins is bool);
+    }
+
+    // Healthcheck / Connection test document
+    match /test/{docId} {
+      allow read, write: if true;
+    }
+
+    // User profiles (Public directory for avatars, badges, levels, and Official RBAC)
+    match /users/{userId} {
+      allow read: if true;
+
+      // Creation: Standard user profile creation cannot self-assign elevated roles or official verification unless Super Admin
+      allow create: if (
+        (!('role' in request.resource.data) || request.resource.data.role == 'user') &&
+        (!('isOfficialVerified' in request.resource.data) || request.resource.data.isOfficialVerified == false)
+      ) || (
+        isSuperAdmin() &&
+        (!('role' in request.resource.data) || isValidRoleValue(request.resource.data.role)) &&
+        (!('permissions' in request.resource.data) || isValidPermissionsMap(request.resource.data.permissions))
+      );
+
+      // Update: Strictly guarantee that only request.auth user with role == 'superadmin'
+      // can modify role, permissions, isOfficialVerified, or assignedBy fields.
+      // Also enforce permanent one-time lock on referredBy / referredAt (no self-referral or overwrite).
+      allow update: if (
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'permissions', 'isOfficialVerified', 'assignedBy'])
+        ) || (
+          isSuperAdmin() &&
+          (!('role' in request.resource.data) || isValidRoleValue(request.resource.data.role)) &&
+          (!('isOfficialVerified' in request.resource.data) || request.resource.data.isOfficialVerified is bool) &&
+          (!('permissions' in request.resource.data) || isValidPermissionsMap(request.resource.data.permissions))
+        )
+      ) && (
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'referredBy',
+          'referredByUniqueId',
+          'referredByName',
+          'referredByRole',
+          'referredAt',
+          'referredAtMs'
+        ]) || (
+          (!('referredBy' in resource.data) || resource.data.referredBy == null || resource.data.referredBy == '') &&
+          request.resource.data.referredBy is string &&
+          request.resource.data.referredBy.size() >= 1 &&
+          request.resource.data.referredBy != userId &&
+          request.resource.data.referredByRole in ['host', 'official']
+        )
+      );
+
+      allow delete: if isSuperAdmin();
+
+      match /followers/{targetId} {
+        allow read, write: if true;
+      }
+      match /following/{targetId} {
+        allow read, write: if true;
+      }
+      match /friends/{targetId} {
+        allow read, write: if true;
+      }
+      match /notifications/{notifId} {
+        allow read, write: if true;
+      }
+      match /recharges/{rechargeId} {
+        allow read, write: if true;
+      }
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    // Active voice party rooms & interactive seats
+    match /rooms/{roomId} {
+      allow read: if true;
+      allow write: if true;
+
+      // Subcollection: Real-time room chat messages
+      match /messages/{messageId} {
+        allow read, write: if true;
+      }
+
+      // Subcollection: WebRTC voice signaling (offers, answers, candidates)
+      match /signals/{signalId} {
+        allow read, write: if true;
+      }
+
+      match /voice_signals/{signalId} {
+        allow read, write: if true;
+      }
+
+      // Subcollection: In-room live coin mini-game
+      match /game_state/{stateId} {
+        allow read, write: if true;
+      }
+
+      // Subcollection: Real-time room-synced active games (Bubble Shooter, Sheep Fight, Royal Ludo)
+      match /activeGame/{gameId} {
+        allow read, write: if true;
+      }
+
+      match /activeGames/{gameId} {
+        allow read, write: if true;
+      }
+
+      // Subcollection: Legacy Royal Ludo path
+      match /activeLudoGame/{gameId} {
+        allow read, write: if true;
+      }
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    // Direct 1-on-1 inbox conversations
+    match /direct_chats/{chatId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    // Managed virtual gifts & categories
+    match /gifts/{giftId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /gift_categories/{catId} {
+      allow read, write: if true;
+    }
+
+    match /gift_assets/{assetId} {
+      allow read, write: if true;
+    }
+
+    match /gift_transactions/{txId} {
+      allow read, write: if true;
+    }
+
+    // Immutable Gift Diamond Split Ledger (20% Receiver Diamonds + 10% Room Host Diamonds + 70% Platform Share)
+    match /giftTransactions/{giftTxId} {
+      allow read: if isOfficialMasterAdmin78350001() || (
+        isAuthenticated() && (
+          resource.data.senderId == request.auth.uid ||
+          resource.data.receiverId == request.auth.uid ||
+          resource.data.roomHostId == request.auth.uid
+        )
+      );
+      allow create: if isAuthenticated() && isValidGiftTransaction(giftTxId, request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Admin collection
+    match /admins/{adminId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    // Razorpay Recharge Orders
+    match /recharge_orders/{orderId} {
+      allow read, write: if true;
+    }
+
+    // Razorpay Standard Checkout Transactions Log
+    match /transactions/{transactionId} {
+      allow read, write: if true;
+    }
+
+    // Sequential 8-digit User ID counters (7835 prefix)
+    match /system_counters/{counterId} {
+      allow read, write: if true;
+    }
+
+    // User safety reports
+    match /reports/{reportId} {
+      allow read, write: if true;
+    }
+
+    function isValidPaymentConfigDoc(contentId, data) {
+      return (
+        contentId == 'upi_payment_config' &&
+        (
+          (data.upiId is string && data.upiId.size() >= 4 && data.upiId.size() <= 120) ||
+          ('qrImageDataUrl' in data && data.qrImageDataUrl is string && data.qrImageDataUrl.size() >= 32)
+        ) &&
+        (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 120)) &&
+        (!('name' in data) || (data.name is string && data.name.size() <= 80)) &&
+        (!('qrLabel' in data) || (data.qrLabel is string && data.qrLabel.size() <= 80)) &&
+        (!('qrImageDataUrl' in data) || (
+          data.qrImageDataUrl is string &&
+          data.qrImageDataUrl.size() <= 350000 &&
+          (
+            data.qrImageDataUrl == '' ||
+            data.qrImageDataUrl.matches('^data:image/(png|jpeg|jpg|webp);base64,.*')
+          )
+        )) &&
+        (!('merchantCode' in data) || (data.merchantCode is string && data.merchantCode.size() <= 8)) &&
+        (!('mobileNumber' in data) || (data.mobileNumber is string && data.mobileNumber.size() <= 16)) &&
+        (!('rawQrString' in data) || (data.rawQrString is string && data.rawQrString.size() <= 512)) &&
+        (!('offlineUpiEnabled' in data) || data.offlineUpiEnabled is bool)
+      ) || (
+        contentId == 'razorpay_gateway_config' &&
+        data.keyId is string &&
+        data.keyId.matches('^rzp_(live|test)_[A-Za-z0-9]{8,40}$') &&
+        (!('merchantName' in data) || (data.merchantName is string && data.merchantName.size() <= 80)) &&
+        (!('paymentPageUrl' in data) || (data.paymentPageUrl is string && data.paymentPageUrl.size() <= 300)) &&
+        (!('enabled' in data) || data.enabled is bool)
+      );
+    }
+
+    function isValidGameWinControlConfig(data) {
+      return data.keys().hasAll(['masterEnabled', 'mode', 'games', 'updatedAtMs', 'updatedByAdminId']) &&
+        data.masterEnabled is bool &&
+        data.mode in ['strict', 'balanced', 'promo'] &&
+        data.games is map &&
+        data.updatedAtMs is int &&
+        data.updatedAtMs >= 0 &&
+        data.updatedByAdminId == '78350001';
+    }
+
+    // Official content items (payment configs & Winning Controller strictly locked to Official Master Admin 78350001)
+    match /official_content/{contentId} {
+      allow read: if true;
+      allow write: if (
+        contentId in ['upi_payment_config', 'razorpay_gateway_config']
+      ) ? (
+        isOfficialMasterAdmin78350001() && isValidPaymentConfigDoc(contentId, request.resource.data)
+      ) : (
+        contentId == 'game_win_controller_config'
+      ) ? (
+        isOfficialMasterAdmin78350001() && isValidGameWinControlConfig(request.resource.data)
+      ) : isAuthenticated();
+    }
+
+    // Official Diamond Grant Audit Log — strictly restricted to Official Admin ID 78350001 (append-only)
+    match /admin_diamond_grants/{grantId} {
+      allow read: if isOfficialMasterAdmin78350001();
+      allow create: if isOfficialMasterAdmin78350001() && isValidAdminDiamondGrant(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Paid-Only UPI Recharge Requests (users can only create pending; ONLY Admin 78350001 can approve/reject)
+    match /recharge_requests/{requestId} {
+      allow read: if isAuthenticated() && (
+        resource.data.uid == request.auth.uid || isOfficialMasterAdmin78350001()
+      );
+      allow create: if isAuthenticated() && isValidPaidRechargeRequestCreate(requestId, request.resource.data);
+      allow update: if isOfficialMasterAdmin78350001() && isValidPaidRechargeAdminReview(request.resource.data, resource.data);
+      allow delete: if false;
+    }
+
+    // Deterministic 12-Digit UTR Registry (blocks duplicate UTR submission / replay)
+    match /recharge_utrs/{utr} {
+      allow get: if isAuthenticated();
+      allow list: if isOfficialMasterAdmin78350001();
+      allow create: if isAuthenticated() &&
+        utr.matches('^[0-9]{12}$') &&
+        request.resource.data.utr == utr &&
+        (!('utrNumber' in request.resource.data) || request.resource.data.utrNumber == utr) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.status in ['pending', 'pending_verification'] &&
+        request.resource.data.amountInr is int &&
+        request.resource.data.amountInr >= 10;
+      allow update: if isOfficialMasterAdmin78350001() &&
+        request.resource.data.utr == resource.data.utr &&
+        request.resource.data.uid == resource.data.uid &&
+        resource.data.status in ['pending', 'pending_verification'] &&
+        request.resource.data.status in ['approved', 'rejected'];
+      allow delete: if false;
+    }
+
+    // Official Chatzo Global Broadcasts (Events, App Updates, Notices) — strictly created/deleted by Official Admin ID 78350001
+    match /official_broadcasts/{broadcastId} {
+      allow read: if true;
+      allow create: if isOfficialMasterAdmin78350001() && isValidOfficialBroadcast(broadcastId, request.resource.data);
+      allow update: if false;
+      allow delete: if isOfficialMasterAdmin78350001() && broadcastId.matches('^[a-zA-Z0-9_\\-]{4,80}$');
+    }
+
+    // Immutable 10% Host & Official Recharge Commission Ledger (post-join recharges only)
+    match /referralCommissions/{commissionId} {
+      allow get: if isAuthenticated() && (
+        resource == null ||
+        isOfficialMasterAdmin78350001() ||
+        resource.data.inviterId == request.auth.uid ||
+        resource.data.buyerId == request.auth.uid
+      );
+      allow list: if isOfficialMasterAdmin78350001() || (
+        isAuthenticated() && (
+          resource.data.inviterId == request.auth.uid ||
+          resource.data.buyerId == request.auth.uid
+        )
+      );
+      allow create: if isAuthenticated() &&
+        commissionId.matches('^refcomm_[a-zA-Z0-9_-]{3,120}$') &&
+        (request.resource.data.buyerId == request.auth.uid || isOfficialMasterAdmin78350001()) &&
+        request.resource.data.keys().hasAll([
+          'inviterId',
+          'inviterUniqueId',
+          'inviterName',
+          'inviterRole',
+          'buyerId',
+          'buyerUniqueId',
+          'buyerName',
+          'rechargedCoins',
+          'commissionCoins',
+          'commissionRate',
+          'currency',
+          'orderId',
+          'status',
+          'createdAtMs'
+        ]) &&
+        request.resource.data.inviterId is string &&
+        request.resource.data.buyerId is string &&
+        request.resource.data.inviterId != request.resource.data.buyerId &&
+        request.resource.data.inviterRole in ['host', 'official'] &&
+        request.resource.data.rechargedCoins is int &&
+        request.resource.data.rechargedCoins > 0 &&
+        request.resource.data.commissionCoins is int &&
+        request.resource.data.commissionCoins > 0 &&
+        request.resource.data.commissionCoins <= request.resource.data.rechargedCoins &&
+        request.resource.data.commissionRate == 0.1 &&
+        request.resource.data.currency in ['coins', 'diamonds'] &&
+        request.resource.data.orderId is string &&
+        request.resource.data.orderId.size() >= 2 &&
+        request.resource.data.orderId.size() <= 120 &&
+        request.resource.data.status == 'credited' &&
+        request.resource.data.createdAtMs is int &&
+        request.resource.data.createdAtMs > 0;
+      allow update, delete: if false;
+    }
+
+    // Direct Team Join Invites sent by Host / Official users to unlinked members
+    match /teamInvites/{inviteId} {
+      allow get: if isAuthenticated() && (
+        resource == null ||
+        isOfficialMasterAdmin78350001() ||
+        resource.data.inviterUid == request.auth.uid ||
+        resource.data.targetUid == request.auth.uid
+      );
+      allow list: if isOfficialMasterAdmin78350001() || (
+        isAuthenticated() && (
+          resource.data.inviterUid == request.auth.uid ||
+          resource.data.targetUid == request.auth.uid
+        )
+      );
+      allow create: if isAuthenticated() &&
+        inviteId.matches('^invite_[a-zA-Z0-9_-]{4,180}$') &&
+        request.resource.data.inviterUid == request.auth.uid &&
+        request.resource.data.targetUid is string &&
+        request.resource.data.targetUid != request.auth.uid &&
+        request.resource.data.inviterRole in ['host', 'official'] &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.createdAtMs is int &&
+        request.resource.data.createdAtMs > 0 &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        isReferralEligibleInviterDoc(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
+      allow update: if isAuthenticated() && (
+        (
+          resource.data.targetUid == request.auth.uid &&
+          resource.data.status == 'pending' &&
+          request.resource.data.status in ['accepted', 'declined'] &&
+          request.resource.data.inviterUid == resource.data.inviterUid &&
+          request.resource.data.targetUid == resource.data.targetUid
+        ) || (
+          resource.data.inviterUid == request.auth.uid &&
+          resource.data.status == 'declined' &&
+          request.resource.data.status == 'pending' &&
+          request.resource.data.inviterUid == resource.data.inviterUid &&
+          request.resource.data.targetUid == resource.data.targetUid
+        )
+      );
+      allow delete: if false;
+    }
+
+    // Joined Host / Official Team Members Registry
+    match /teamMembers/{membershipId} {
+      allow get: if isAuthenticated() && (
+        resource == null ||
+        isOfficialMasterAdmin78350001() ||
+        resource.data.hostId == request.auth.uid ||
+        resource.data.inviterId == request.auth.uid ||
+        resource.data.memberId == request.auth.uid
+      );
+      allow list: if isOfficialMasterAdmin78350001() || (
+        isAuthenticated() && (
+          resource.data.hostId == request.auth.uid ||
+          resource.data.inviterId == request.auth.uid ||
+          resource.data.memberId == request.auth.uid
+        )
+      );
+      allow create, update: if isAuthenticated() && (
+        isOfficialMasterAdmin78350001() ||
+        request.resource.data.memberId == request.auth.uid ||
+        request.resource.data.hostId == request.auth.uid
+      ) &&
+        request.resource.data.hostId is string &&
+        request.resource.data.memberId is string &&
+        request.resource.data.hostId != request.resource.data.memberId;
+      allow delete: if false;
+    }
+
+    // Post-Join Team Recharge & Benefit Ledger
+    match /teamRecharges/{rechargeId} {
+      allow get: if isAuthenticated() && (
+        resource == null ||
+        isOfficialMasterAdmin78350001() ||
+        resource.data.inviterId == request.auth.uid ||
+        resource.data.buyerId == request.auth.uid
+      );
+      allow list: if isOfficialMasterAdmin78350001() || (
+        isAuthenticated() && (
+          resource.data.inviterId == request.auth.uid ||
+          resource.data.buyerId == request.auth.uid
+        )
+      );
+      allow create: if isAuthenticated() &&
+        rechargeId.matches('^refcomm_[a-zA-Z0-9_-]{3,120}$') &&
+        (request.resource.data.buyerId == request.auth.uid || isOfficialMasterAdmin78350001()) &&
+        request.resource.data.inviterId is string &&
+        request.resource.data.buyerId is string &&
+        request.resource.data.inviterId != request.resource.data.buyerId &&
+        request.resource.data.rechargedCoins is int &&
+        request.resource.data.rechargedCoins > 0 &&
+        request.resource.data.commissionCoins is int &&
+        request.resource.data.commissionCoins > 0;
+      allow update, delete: if false;
+    }
+
+    // Payout Settlement Audit Log (strictly created by Official Master Admin 78350001)
+    match /payoutHistory/{payoutId} {
+      allow get: if isAuthenticated() && (
+        resource == null ||
+        isOfficialMasterAdmin78350001() ||
+        resource.data.hostId == request.auth.uid
+      );
+      allow list: if isOfficialMasterAdmin78350001() || (
+        isAuthenticated() && resource.data.hostId == request.auth.uid
+      );
+      allow create: if isOfficialMasterAdmin78350001() &&
+        payoutId.matches('^payout_[a-zA-Z0-9_-]{4,80}$') &&
+        request.resource.data.hostId is string &&
+        request.resource.data.hostId.size() >= 1 &&
+        request.resource.data.hostRole in ['host', 'official'] &&
+        request.resource.data.amountCoins is int &&
+        request.resource.data.amountCoins > 0 &&
+        request.resource.data.payoutMethod in ['upi', 'bank'] &&
+        request.resource.data.status == 'settled' &&
+        request.resource.data.createdAtMs is int &&
+        request.resource.data.createdAtMs > 0;
+      allow update, delete: if false;
+    }
+
+    // Live Game Winning Controller Counters (global + per-game bet/payout/net-profit telemetry)
+    match /game_win_stats/{statId} {
+      allow read: if isAuthenticated() &&
+        statId in ['global', 'crazy_zoo', 'diamond_hunt', 'animal_safari', 'rocket_crash'];
+      allow create: if isAuthenticated() &&
+        statId in ['global', 'crazy_zoo', 'diamond_hunt', 'animal_safari', 'rocket_crash'] &&
+        request.resource.data.gameId == statId &&
+        request.resource.data.totalBet is int &&
+        request.resource.data.totalBet >= 0 &&
+        request.resource.data.totalPayout is int &&
+        request.resource.data.totalPayout >= 0 &&
+        request.resource.data.netProfit is int &&
+        request.resource.data.roundsPlayed is int &&
+        request.resource.data.roundsPlayed >= 0 &&
+        request.resource.data.updatedAtMs is int;
+      allow update: if statId in ['global', 'crazy_zoo', 'diamond_hunt', 'animal_safari', 'rocket_crash'] &&
+        request.resource.data.gameId == statId &&
+        request.resource.data.totalBet is int &&
+        request.resource.data.totalBet >= 0 &&
+        request.resource.data.totalPayout is int &&
+        request.resource.data.totalPayout >= 0 &&
+        request.resource.data.netProfit is int &&
+        request.resource.data.roundsPlayed is int &&
+        request.resource.data.roundsPlayed >= 0 &&
+        request.resource.data.updatedAtMs is int && (
+          isOfficialMasterAdmin78350001() || (
+            isAuthenticated() &&
+            request.resource.data.totalBet >= resource.data.totalBet &&
+            request.resource.data.totalPayout >= resource.data.totalPayout &&
+            request.resource.data.roundsPlayed >= resource.data.roundsPlayed
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Shared Room Game Rounds — atomic central lock (strictly IMMUTABLE once status == 'locked')
+    match /game_rounds/{roundId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        roundId.size() >= 6 &&
+        roundId.size() <= 160 &&
+        request.resource.data.roomId is string &&
+        request.resource.data.roomId.size() >= 1 &&
+        request.resource.data.roomId.size() <= 80 &&
+        request.resource.data.gameId in ['crazy_zoo', 'diamond_hunt', 'animal_safari', 'rocket_crash'] &&
+        request.resource.data.roundId == roundId &&
+        request.resource.data.status in ['betting', 'locked'] &&
+        request.resource.data.totalPoolBet is int &&
+        request.resource.data.totalPoolBet >= 0 &&
+        request.resource.data.updatedAtMs is int &&
+        (
+          request.resource.data.status == 'betting' || (
+            request.resource.data.lockedAtMs is int &&
+            request.resource.data.lockedByUid is string &&
+            request.resource.data.maxRoundPayoutCap is int &&
+            request.resource.data.maxRoundPayoutCap >= 0 &&
+            request.resource.data.expectedTotalPayout is int &&
+            request.resource.data.expectedTotalPayout >= 0
+          )
+        );
+      allow update: if isAuthenticated() &&
+        resource.data.status == 'betting' &&
+        request.resource.data.roomId == resource.data.roomId &&
+        request.resource.data.gameId == resource.data.gameId &&
+        request.resource.data.roundId == resource.data.roundId &&
+        request.resource.data.status in ['betting', 'locked'] &&
+        request.resource.data.totalPoolBet is int &&
+        request.resource.data.totalPoolBet >= 0 &&
+        request.resource.data.updatedAtMs is int &&
+        (
+          request.resource.data.status == 'betting' || (
+            request.resource.data.lockedAtMs is int &&
+            request.resource.data.lockedByUid is string &&
+            request.resource.data.maxRoundPayoutCap is int &&
+            request.resource.data.maxRoundPayoutCap >= 0 &&
+            request.resource.data.expectedTotalPayout is int &&
+            request.resource.data.expectedTotalPayout >= 0
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Room-wide Locked Game Outcome Broadcasts (1 live doc per room + game)
+    match /game_round_broadcasts/{broadcastId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() &&
+        broadcastId.size() >= 6 &&
+        broadcastId.size() <= 120 &&
+        request.resource.data.roomId is string &&
+        request.resource.data.roomId.size() >= 1 &&
+        request.resource.data.roomId.size() <= 80 &&
+        request.resource.data.gameId in ['crazy_zoo', 'diamond_hunt', 'animal_safari', 'rocket_crash'] &&
+        request.resource.data.roundId is string &&
+        request.resource.data.roundId.size() >= 6 &&
+        request.resource.data.roundId.size() <= 160 &&
+        request.resource.data.status == 'locked' &&
+        request.resource.data.totalPoolBet is int &&
+        request.resource.data.totalPoolBet >= 0 &&
+        request.resource.data.maxRoundPayoutCap is int &&
+        request.resource.data.maxRoundPayoutCap >= 0 &&
+        request.resource.data.expectedTotalPayout is int &&
+        request.resource.data.expectedTotalPayout >= 0 &&
+        request.resource.data.lockedAtMs is int &&
+        request.resource.data.lockedByUid is string &&
+        (resource == null || request.resource.data.lockedAtMs >= resource.data.lockedAtMs);
+      allow delete: if false;
+    }
+
+    function isValidTournamentTeam(teamId, data) {
+      return teamId.matches('^[a-zA-Z0-9_\\-]{3,128}$') &&
+        data.keys().hasAll([
+          'id',
+          'name',
+          'ownerId',
+          'ownerName',
+          'adminIds',
+          'members',
+          'membersCount',
+          'totalTournamentPoints',
+          'joinPermission'
+        ]) &&
+        data.id is string &&
+        data.id == teamId &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 80 &&
+        (!('logo' in data) || (data.logo is string && data.logo.size() <= 500000)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+        (!('state' in data) || (data.state is string && data.state.size() <= 60)) &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerName is string &&
+        data.ownerName.size() >= 1 &&
+        data.ownerName.size() <= 100 &&
+        data.adminIds is list &&
+        data.adminIds.size() <= 20 &&
+        data.members is list &&
+        data.members.size() <= 100 &&
+        data.membersCount is int &&
+        data.membersCount >= 0 &&
+        data.membersCount <= 100 &&
+        data.totalTournamentPoints is int &&
+        data.totalTournamentPoints >= 0 &&
+        data.joinPermission in ['Request to Join', 'Auto-Accept', 'Invite Only'];
+    }
+
+    function isValidTournamentJoinRequest(requestId, data) {
+      return requestId.matches('^[a-zA-Z0-9_\\-]{3,128}$') &&
+        data.keys().hasAll([
+          'id',
+          'teamId',
+          'userId',
+          'userName',
+          'status',
+          'createdAtMs'
+        ]) &&
+        data.id is string &&
+        data.id == requestId &&
+        data.teamId is string &&
+        data.teamId.size() >= 3 &&
+        data.teamId.size() <= 128 &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userName is string &&
+        data.userName.size() >= 1 &&
+        data.userName.size() <= 100 &&
+        (!('userAvatar' in data) || (data.userAvatar is string && data.userAvatar.size() <= 2048)) &&
+        (!('userUniqueId' in data) || (data.userUniqueId is string && data.userUniqueId.size() <= 32)) &&
+        data.status in ['pending', 'accepted', 'rejected'] &&
+        data.createdAtMs is int &&
+        data.createdAtMs > 0;
+    }
+
+    // Real-Time Chatzo Tournament Teams
+    match /tournament_teams/{teamId} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+        isValidTournamentTeam(teamId, request.resource.data) &&
+        (
+          request.resource.data.ownerId == request.auth.uid ||
+          isOfficialMasterAdmin78350001()
+        );
+      allow update: if isAuthenticated() &&
+        isValidTournamentTeam(teamId, request.resource.data) &&
+        (
+          request.resource.data.ownerId == resource.data.ownerId ||
+          resource.data.ownerId == request.auth.uid
+        );
+      allow delete: if isAuthenticated() && (
+        resource.data.ownerId == request.auth.uid || isSuperAdmin()
+      );
+    }
+
+    function isValidTournamentTeamRequest(requestId, data) {
+      return requestId.matches('^[a-zA-Z0-9_\\-]{3,128}$') &&
+        data.keys().hasAll([
+          'id',
+          'teamName',
+          'state',
+          'ownerUid',
+          'ownerId',
+          'ownerName',
+          'status',
+          'createdAtMs'
+        ]) &&
+        data.id is string &&
+        data.id == requestId &&
+        data.teamName is string &&
+        data.teamName.size() >= 3 &&
+        data.teamName.size() <= 16 &&
+        (!('teamAvatar' in data) || (data.teamAvatar is string && data.teamAvatar.size() <= 500000)) &&
+        data.state is string &&
+        data.state.size() >= 1 &&
+        data.state.size() <= 60 &&
+        data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 32 &&
+        data.ownerName is string &&
+        data.ownerName.size() >= 1 &&
+        data.ownerName.size() <= 100 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 200)) &&
+        data.createdAtMs is int &&
+        data.createdAtMs > 0;
+    }
+
+    // Pending Tournament Team Creation Requests (Reviewed by Master Admin 78350001)
+    match /tournament_team_requests/{requestId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidTournamentTeamRequest(requestId, request.resource.data) &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'pending';
+      allow update: if isOfficialMasterAdmin78350001() &&
+        isValidTournamentTeamRequest(requestId, request.resource.data) &&
+        resource.data.status == 'pending' &&
+        request.resource.data.status in ['approved', 'rejected'] &&
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        request.resource.data.teamName == resource.data.teamName;
+      allow delete: if isOfficialMasterAdmin78350001() || (
+        isAuthenticated() &&
+        resource.data.ownerUid == request.auth.uid &&
+        resource.data.status == 'pending'
+      );
+    }
+
+    // Real-Time Chatzo Tournament Join Requests
+    match /tournament_join_requests/{requestId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidTournamentJoinRequest(requestId, request.resource.data) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'pending';
+      allow update: if isAuthenticated() &&
+        isValidTournamentJoinRequest(requestId, request.resource.data) &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.teamId == resource.data.teamId &&
+        resource.data.status == 'pending' &&
+        request.resource.data.status in ['accepted', 'rejected'];
+      allow delete: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid ||
+        isSuperAdmin() ||
+        (
+          exists(/databases/$(database)/documents/tournament_teams/$(resource.data.teamId)) &&
+          (
+            get(/databases/$(database)/documents/tournament_teams/$(resource.data.teamId)).data.ownerId == request.auth.uid ||
+            request.auth.uid in get(/databases/$(database)/documents/tournament_teams/$(resource.data.teamId)).data.adminIds
+          )
+        )
+      );
+    }
+
+    // Master Event Builder & Live Campaign System (/live_events/{eventId})
+    match /live_events/{eventId} {
+      allow read: if true;
+      allow create, update, delete: if isOfficialMasterDiamondAdmin() || isSuperAdmin();
+
+      match /participants/{participantUid} {
+        allow read: if true;
+        allow create, update: if isAuthenticated();
+        allow delete: if isOfficialMasterDiamondAdmin() || isSuperAdmin();
+      }
+
+      match /couple_requests/{requestId} {
+        allow read: if true;
+        allow create, update: if isAuthenticated();
+        allow delete: if isAuthenticated();
+      }
+
+      match /claims/{claimId} {
+        allow read: if isAuthenticated();
+        allow create, update: if isAuthenticated();
+        allow delete: if isOfficialMasterDiamondAdmin() || isSuperAdmin();
+      }
+    }
+
+    // Catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
