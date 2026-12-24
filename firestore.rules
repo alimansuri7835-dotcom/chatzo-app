@@ -989,6 +989,89 @@ service cloud.firestore {
       }
     }
 
+    // Entry Studio catalog (/entries/{entryId}) — HTTPS-only assets managed by Master Admin 78350001
+    match /entries/{entryId} {
+      allow read: if true;
+      allow create: if (isOfficialMasterAdmin78350001() || isSuperAdmin()) &&
+        request.resource.data.type == 'entry' &&
+        request.resource.data.category in ['entry', 'couple_entrance'] &&
+        request.resource.data.mediaType in ['mp4', 'gif', 'webp', 'png'] &&
+        request.resource.data.url is string &&
+        request.resource.data.url.matches('^https://.+') &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() > 0 &&
+        request.resource.data.title.size() <= 120 &&
+        request.resource.data.createdBy == '78350001';
+      allow update: if (isOfficialMasterAdmin78350001() || isSuperAdmin()) &&
+        (
+          !('url' in request.resource.data) ||
+          (request.resource.data.url is string && request.resource.data.url.matches('^https://.+'))
+        );
+      allow delete: if isOfficialMasterAdmin78350001() || isSuperAdmin();
+    }
+
+    // Frame Studio catalog (/frames/{frameId}) — HTTPS-only frames managed by Master Admin 78350001
+    match /frames/{frameId} {
+      allow read: if true;
+      allow create: if (isOfficialMasterAdmin78350001() || isSuperAdmin()) &&
+        request.resource.data.category in ['vip', 'cp', 'role', 'event', 'store'] &&
+        request.resource.data.mediaType in ['png', 'webp', 'apng', 'gif', 'mp4', 'webm', 'svga'] &&
+        request.resource.data.url is string &&
+        request.resource.data.url.matches('^https://.+') &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 &&
+        request.resource.data.name.size() <= 120 &&
+        request.resource.data.createdBy == '78350001';
+      allow update: if (isOfficialMasterAdmin78350001() || isSuperAdmin()) &&
+        (
+          !('url' in request.resource.data) ||
+          (request.resource.data.url is string && request.resource.data.url.matches('^https://.+'))
+        );
+      allow delete: if isOfficialMasterAdmin78350001() || isSuperAdmin();
+    }
+
+    // Optional legacy/active events catalog read access for Entry Studio Event/Batch selector
+    match /events/{eventId} {
+      allow read: if true;
+      allow write: if isOfficialMasterAdmin78350001() || isSuperAdmin();
+    }
+
+    // Event & Batch Entry Grants (/eventEntryGrants/{grantId}) — deterministic ID ${entryId}_${eventId}
+    match /eventEntryGrants/{grantId} {
+      allow read: if true;
+      allow create, update, delete: if isOfficialMasterAdmin78350001() || isSuperAdmin();
+    }
+
+    // Direct Entry Grant Verification Logs (/entryGrantLogs/{logId})
+    match /entryGrantLogs/{logId} {
+      allow read: if isOfficialMasterAdmin78350001() || isSuperAdmin();
+      allow create, update, delete: if isOfficialMasterAdmin78350001() || isSuperAdmin();
+    }
+
+    // Event & Batch Frame Grants (/eventFrameGrants/{grantId}) — deterministic ID ${frameId}_${eventId}
+    match /eventFrameGrants/{grantId} {
+      allow read: if true;
+      allow create, update, delete: if isOfficialMasterAdmin78350001() || isSuperAdmin();
+    }
+
+    // Direct Frame Grant Verification Logs (/frameGrantLogs/{logId})
+    match /frameGrantLogs/{logId} {
+      allow read: if isOfficialMasterAdmin78350001() || isSuperAdmin();
+      allow create, update, delete: if isOfficialMasterAdmin78350001() || isSuperAdmin();
+    }
+
+    // Global Chatroom Flying Gift Ticker Feed (/globalGiftFeed/{feedId})
+    match /globalGiftFeed/{feedId} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+        request.resource.data.giftId is string &&
+        request.resource.data.giftName is string &&
+        request.resource.data.senderId is string &&
+        request.resource.data.comboCount is int &&
+        request.resource.data.comboCount >= 1;
+      allow update, delete: if false;
+    }
+
     // Catch-all
     match /{document=**} {
       allow read, write: if false;

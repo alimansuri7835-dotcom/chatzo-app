@@ -10,7 +10,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { getRoomNextLevelExp } from '../config/roomLevels';
+import { calculateRoomLevelProgress, clampRoomLevel, getSafeRoomPoints } from '../config/roomLevels';
 
 export const ECONOMY_RESET_SENTINEL_ID = 'economy_reset_v1';
 
@@ -39,34 +39,28 @@ export function buildUserVipResetPatch(): Record<string, any> {
 }
 
 /**
- * Builds the exact Firestore patch to reset a chatroom's level to 0
- * (only gifting inside the chatroom will increase its level going forward).
+ * Non-destructive compatibility helper: NEVER resets a chatroom's accumulated XP or level.
+ * Ensures `roomPoints`, `exp`, `roomLevel`, `level`, and `nextLevelExp` remain synced.
  */
 export function buildRoomLevelResetPatch(existingRoomData?: Record<string, any> | null): Record<string, any> {
-  const patch: Record<string, any> = {
-    level: 0,
-    roomLevel: 0,
-    exp: 0,
-    roomPoints: 0,
-    nextLevelExp: getRoomNextLevelExp(0),
+  const preservedPoints = getSafeRoomPoints(existingRoomData);
+  const progress = calculateRoomLevelProgress(preservedPoints);
+  const preservedLevel = Math.max(
+    clampRoomLevel(Number(existingRoomData?.level ?? existingRoomData?.roomLevel ?? 0) || 0),
+    progress.currentLevel
+  );
+
+  return {
+    level: preservedLevel,
+    roomLevel: preservedLevel,
+    exp: preservedPoints,
+    roomPoints: preservedPoints,
+    nextLevelExp: progress.nextLevelPoints,
     roomLevelResetV1: true,
     updatedAt: serverTimestamp(),
   };
-
-  if (existingRoomData?.host && typeof existingRoomData.host === 'object') {
-    patch.host = {
-      ...existingRoomData.host,
-      vipLevel: 0,
-      level: 0,
-      chatzoLevel: 0,
-      vipTier: 'none',
-    };
-  }
-
-  return patch;
 }
 
-const patchedRoomIdsThisSession = new Set<string>();
 const patchedUserIdsThisSession = new Set<string>();
 
 /**
@@ -90,24 +84,13 @@ export function ensureSingleUserVipResetV1(
 }
 
 /**
- * Self-healing one-time room level reset for a single chatroom document if `roomLevelResetV1 !== true`.
+ * Legacy compatibility no-op: chatroom XP and levels must NEVER be reset.
  */
 export function ensureSingleRoomLevelResetV1(
-  roomId: string,
-  rawData?: Record<string, any> | null
+  _roomId: string,
+  _rawData?: Record<string, any> | null
 ): boolean {
-  if (!roomId || !rawData) return false;
-  if (rawData.roomLevelResetV1 === true) return false;
-  if (patchedRoomIdsThisSession.has(roomId)) return true;
-
-  patchedRoomIdsThisSession.add(roomId);
-  setDoc(doc(db, 'rooms', roomId), buildRoomLevelResetPatch(rawData), { merge: true }).catch(
-    (err) => {
-      patchedRoomIdsThisSession.delete(roomId);
-      console.warn('[economyResetV1] single room reset notice:', err?.message || err);
-    }
-  );
-  return true;
+  return false;
 }
 
 let globalMigrationStarted = false;
@@ -154,20 +137,7 @@ export async function runGlobalEconomyResetV1(): Promise<{
       await batch.commit();
     }
 
-    // 2. Reset chatroom level & EXP to 0 on all existing room docs
-    const roomsSnap = await getDocs(query(collection(db, 'rooms'), limit(500)));
-    const roomDocsToReset = roomsSnap.docs.filter((d) => d.data()?.roomLevelResetV1 !== true);
-
-    for (let i = 0; i < roomDocsToReset.length; i += 350) {
-      const chunk = roomDocsToReset.slice(i, i + 350);
-      const batch = writeBatch(db);
-      for (const roomDoc of chunk) {
-        batch.set(roomDoc.ref, buildRoomLevelResetPatch(roomDoc.data()), { merge: true });
-        patchedRoomIdsThisSession.add(roomDoc.id);
-        roomsReset += 1;
-      }
-      await batch.commit();
-    }
+    // 2. Chatroom XP & levels are preserved permanently — never reset existing rooms.
 
     await setDoc(
       sentinelRef,

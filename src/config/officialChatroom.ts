@@ -7,6 +7,7 @@ import {
   DEFAULT_ROOM_BACKGROUND,
   DEFAULT_ROOM_BACKGROUND_URL,
 } from '../data/roomBackgroundsData';
+import { getRoomNextLevelExp } from './roomLevels';
 
 export const CHATZO_OFFICIAL_ROOM_ID = 'chatzo_official_room';
 export const CHATZO_OFFICIAL_MAIN_ADMIN_ID = '78350001';
@@ -207,8 +208,10 @@ export function buildDefaultChatzoOfficialRoom(hostOverride?: Partial<User> | nu
     seats: buildEmptyOfficialSeats(CHATZO_OFFICIAL_SEAT_COUNT),
     onlineCount: 0,
     level: CHATZO_OFFICIAL_ROOM_LEVEL,
+    roomLevel: CHATZO_OFFICIAL_ROOM_LEVEL,
     exp: 0,
-    nextLevelExp: 100000,
+    roomPoints: 0,
+    nextLevelExp: getRoomNextLevelExp(CHATZO_OFFICIAL_ROOM_LEVEL),
     seatCapacity: CHATZO_OFFICIAL_SEAT_COUNT,
     isOfficialChatroom: true,
     isOfficialOffice: false,

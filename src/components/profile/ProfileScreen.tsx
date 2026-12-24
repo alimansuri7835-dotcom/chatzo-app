@@ -1195,6 +1195,7 @@ export const ProfileScreen: React.FC = () => {
       <GiftWallModal
         isOpen={isGiftWallOpen}
         onClose={() => setIsGiftWallOpen(false)}
+        userId={activeProfile.id}
         userName={activeProfile.name}
         userAvatar={activeProfile.avatar}
         giftWall={activeProfile.giftWall}

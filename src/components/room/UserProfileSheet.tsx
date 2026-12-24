@@ -1126,6 +1126,7 @@ export const UserProfileSheet: React.FC<UserProfileSheetProps> = ({
         <GiftWallModal
           isOpen={showGiftWallModal}
           onClose={() => setShowGiftWallModal(false)}
+          userId={effectiveUser.id}
           userName={effectiveUser.name}
           userAvatar={effectiveUser.avatar}
           giftWall={effectiveUser.giftWall}

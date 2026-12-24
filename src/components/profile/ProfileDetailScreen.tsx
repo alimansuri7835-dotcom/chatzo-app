@@ -32,7 +32,7 @@ import { isFakeUserId } from '../../services/userService';
 import { getRealReceivedMedals } from '../../utils/medalWallHelper';
 import { DEFAULT_AVATAR_DATA_URI } from '../../utils/freshPlaceholders';
 import { RoomLevelEmblem } from '../common/RoomLevelBadge';
-import { calculateRoomLevelProgress, clampRoomLevel } from '../../config/roomLevels';
+import { calculateRoomLevelProgress, clampRoomLevel, getSafeRoomPoints } from '../../config/roomLevels';
 import {
   ChevronLeft,
   ChevronRight,
@@ -1023,8 +1023,7 @@ export const ProfileDetailScreen: React.FC = () => {
   // 2. Real Chatroom Display & Real-Time Room Level (Lv.0 to Lv.20)
   const computeEffectiveRoomLevel = (rm?: Partial<Room> | null): number => {
     if (!rm) return 0;
-    if (rm.roomLevelResetV1 === false) return 0;
-    const rawPts = Math.max(0, Math.floor(Number(rm.roomPoints ?? rm.exp ?? 0) || 0));
+    const rawPts = getSafeRoomPoints(rm);
     const ptsLvl = calculateRoomLevelProgress(rawPts).currentLevel;
     const storedLvl = Number(rm.level ?? rm.roomLevel ?? 0) || 0;
     return clampRoomLevel(Math.max(storedLvl, ptsLvl));
@@ -3169,6 +3168,7 @@ export const ProfileDetailScreen: React.FC = () => {
       <GiftWallModal
         isOpen={isGiftWallOpen}
         onClose={() => setIsGiftWallOpen(false)}
+        userId={displayUser.id}
         userName={displayUser.name}
         userAvatar={displayUser.avatar}
         giftWall={displayUser.giftWall}

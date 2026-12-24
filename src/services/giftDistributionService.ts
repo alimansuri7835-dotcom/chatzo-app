@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   limit,
   onSnapshot,
   orderBy,
@@ -102,6 +103,9 @@ export interface ExecuteGiftDistributionParams {
     svgaUrl?: string;
     thumbnailUrl?: string;
     imageUrl?: string;
+    iconUrl?: string;
+    showOnGiftWall?: boolean;
+    price?: number;
     cpOnly?: boolean;
   };
   combo: number;
@@ -159,6 +163,19 @@ export function calculateGiftDiamondSplit(
 export function generateGiftTransactionId(): string {
   const rand = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
   return `gtx_${Date.now()}_${rand}`;
+}
+
+function compactGiftAvatar(avatar?: string): string {
+  if (!avatar || typeof avatar !== 'string') return '';
+  if (avatar.startsWith('data:image/') && avatar.length > 16000) return '';
+  return avatar;
+}
+
+function safeNonNegInt(value: unknown, fallback: number = 0): number {
+  const n = Number(value);
+  if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+  const fb = Number(fallback);
+  return Number.isFinite(fb) && fb >= 0 ? Math.floor(fb) : 0;
 }
 
 function isRealFirestoreUid(uid?: string | null): boolean {
@@ -412,11 +429,11 @@ export async function executeAtomicGiftDistribution(
       const fallbackDiamonds =
         uid === senderId ? Math.max(0, Number(params.sender.diamonds) || 0) : 0;
 
-      const prevCoins = Math.max(0, Number(existingData?.coins ?? fallbackCoins));
-      const prevDiamonds = Math.max(0, Number(existingData?.diamonds ?? fallbackDiamonds));
+      const prevCoins = safeNonNegInt(existingData?.coins, fallbackCoins);
+      const prevDiamonds = safeNonNegInt(existingData?.diamonds, fallbackDiamonds);
 
-      const nextCoins = Math.max(0, prevCoins + acc.coinDelta);
-      const nextDiamonds = Math.max(0, prevDiamonds + acc.diamondDelta);
+      const nextCoins = Math.max(0, prevCoins + Math.trunc(acc.coinDelta));
+      const nextDiamonds = Math.max(0, prevDiamonds + Math.trunc(acc.diamondDelta));
 
       const userPatch: Record<string, any> = {
         coins: nextCoins,
@@ -426,28 +443,28 @@ export async function executeAtomicGiftDistribution(
 
       if (acc.isSender || acc.isReceiver) {
         const isSameDay = existingData?.dailyCoinDate === params.todayKey;
-        const baseSent = isSameDay ? Math.max(0, Number(existingData?.dailyCoinsSent || 0)) : 0;
+        const baseSent = isSameDay ? safeNonNegInt(existingData?.dailyCoinsSent, 0) : 0;
         const baseReceived = isSameDay
-          ? Math.max(0, Number(existingData?.dailyCoinsReceived || 0))
+          ? safeNonNegInt(existingData?.dailyCoinsReceived, 0)
           : 0;
         userPatch.dailyCoinDate = params.todayKey;
-        userPatch.dailyCoinsSent = baseSent + acc.dailyCoinsSentDelta;
-        userPatch.dailyCoinsReceived = baseReceived + acc.dailyCoinsReceivedDelta;
+        userPatch.dailyCoinsSent = baseSent + safeNonNegInt(acc.dailyCoinsSentDelta, 0);
+        userPatch.dailyCoinsReceived = baseReceived + safeNonNegInt(acc.dailyCoinsReceivedDelta, 0);
       }
 
       if (acc.charismaDelta > 0) {
-        userPatch.charisma = Math.max(0, Number(existingData?.charisma || 0)) + acc.charismaDelta;
+        userPatch.charisma = safeNonNegInt(existingData?.charisma, 0) + safeNonNegInt(acc.charismaDelta, 0);
       }
       if (params.includeVipContributionStats && acc.contributionDelta > 0) {
         userPatch.contribution =
-          Math.max(0, Number(existingData?.contribution || 0)) + acc.contributionDelta;
+          safeNonNegInt(existingData?.contribution, 0) + safeNonNegInt(acc.contributionDelta, 0);
       }
       if (params.includeVipContributionStats && acc.totalCoinsSpentDelta > 0) {
-        const prevSpent = Number(existingData?.totalCoinsSpent ?? 0);
-        userPatch.totalCoinsSpent = prevSpent + acc.totalCoinsSpentDelta;
+        const prevSpent = safeNonNegInt(existingData?.totalCoinsSpent, 0);
+        userPatch.totalCoinsSpent = prevSpent + safeNonNegInt(acc.totalCoinsSpentDelta, 0);
       }
       if (acc.cpPointsDelta > 0) {
-        userPatch.cpPoints = Math.max(0, Number(existingData?.cpPoints || 0)) + acc.cpPointsDelta;
+        userPatch.cpPoints = safeNonNegInt(existingData?.cpPoints, 0) + safeNonNegInt(acc.cpPointsDelta, 0);
       }
 
       if (acc.isReceiver && params.isGiftWallEligible && params.mergeGiftWallFn) {
@@ -458,7 +475,7 @@ export async function executeAtomicGiftDistribution(
           {
             id: senderId,
             name: params.sender.name || 'Chatzo User',
-            avatar: params.sender.avatar || '',
+            avatar: compactGiftAvatar(params.sender.avatar),
           }
         );
         userPatch.giftWall = sanitize(updatedGiftWall);
@@ -528,31 +545,31 @@ export async function executeAtomicGiftDistribution(
     // 4. Write immutable transaction record to `giftTransactions/{giftTxId}`
     const giftTxPayload: Record<string, any> = {
       giftTxId,
-      roomId: String(params.roomId || ''),
-      roomTitle: String(params.roomTitle || ''),
-      roomHostId: finalRoomHostId,
-      roomHostUniqueId: resolvedHost.roomHostUniqueId || '',
-      roomHostName: resolvedHost.roomHostName || '',
+      roomId: String(params.roomId || '').slice(0, 128),
+      roomTitle: String(params.roomTitle || '').slice(0, 120),
+      roomHostId: finalRoomHostId.slice(0, 128),
+      roomHostUniqueId: String(resolvedHost.roomHostUniqueId || '').slice(0, 64),
+      roomHostName: String(resolvedHost.roomHostName || '').slice(0, 100),
       senderId,
-      senderUniqueId: String(params.sender.uniqueId || ''),
-      senderName: String(params.sender.name || 'Chatzo User'),
-      senderAvatar: String(params.sender.avatar || ''),
-      receiverId,
-      receiverUniqueId: String(params.receiver.uniqueId || ''),
-      receiverName: String(params.receiver.name || 'Room Member'),
-      receiverAvatar: String(params.receiver.avatar || ''),
-      giftId: String(params.gift.id || 'gift'),
-      giftName: String(params.gift.name || 'Gift'),
-      giftIcon: String(params.gift.icon || '🎁'),
+      senderUniqueId: String(params.sender.uniqueId || '').slice(0, 64),
+      senderName: String(params.sender.name || 'Chatzo User').slice(0, 100),
+      senderAvatar: compactGiftAvatar(params.sender.avatar),
+      receiverId: receiverId.slice(0, 128),
+      receiverUniqueId: String(params.receiver.uniqueId || '').slice(0, 64),
+      receiverName: String(params.receiver.name || 'Room Member').slice(0, 100),
+      receiverAvatar: compactGiftAvatar(params.receiver.avatar),
+      giftId: String(params.gift.id || 'gift').slice(0, 128),
+      giftName: String(params.gift.name || 'Gift').slice(0, 120),
+      giftIcon: String(params.gift.icon || '🎁').slice(0, 32),
       combo: Math.max(1, Math.floor(params.combo || 1)),
-      giftAmount,
-      coinSpend: Math.max(0, Math.floor(params.coinSpend || 0)),
-      diamondSpend: Math.max(0, Math.floor(params.diamondSpend || 0)),
-      receiverDiamonds,
-      hostDiamonds,
-      platformShare,
+      giftAmount: safeNonNegInt(giftAmount, 0),
+      coinSpend: safeNonNegInt(params.coinSpend, 0),
+      diamondSpend: safeNonNegInt(params.diamondSpend, 0),
+      receiverDiamonds: safeNonNegInt(receiverDiamonds, 0),
+      hostDiamonds: safeNonNegInt(hostDiamonds, 0),
+      platformShare: safeNonNegInt(platformShare, 0),
       status: 'completed',
-      createdAtMs: nowMs,
+      createdAtMs: Math.max(1, Math.floor(nowMs)),
       createdAt: serverTimestamp(),
     };
 
@@ -717,6 +734,47 @@ export async function executeAtomicGiftDistribution(
       };
       tx.set(doc(db, 'users', senderId, 'transactions', sentHistoryId), sentTxDoc);
       tx.set(doc(db, 'users', senderId, 'wallet_history', sentHistoryId), sentTxDoc);
+    }
+
+    // 8. Transactional Gift Wall subcollections (rooms/{roomId}/giftWall/{giftId} & users/{receiverId}/giftWall/{giftId})
+    const shouldWriteGiftWall = params.gift.showOnGiftWall !== false;
+    const rawGiftWallIcon = String(
+      params.gift.iconUrl || params.gift.thumbnailUrl || params.gift.imageUrl || ''
+    ).trim();
+    const safeGiftWallIconUrl = rawGiftWallIcon.startsWith('https://') ? rawGiftWallIcon : '';
+    const wallGiftId = String(params.gift.id || '').trim().slice(0, 128);
+    const wallQty = Math.max(1, Math.floor(Number(params.combo || 1)));
+    const wallUnitPrice = safeNonNegInt(
+      params.gift.price ?? params.gift.diamondPrice ?? params.gift.coinPrice ?? 0,
+      0
+    );
+    const wallDiamondsDelta = Math.max(0, safeNonNegInt(giftAmount, wallUnitPrice * wallQty));
+
+    if (shouldWriteGiftWall && wallGiftId) {
+      const wallPayload = {
+        giftId: wallGiftId,
+        name: String(params.gift.name || 'Gift').slice(0, 120),
+        iconUrl: safeGiftWallIconUrl,
+        count: increment(wallQty),
+        totalDiamonds: increment(wallDiamondsDelta),
+        lastSentAt: serverTimestamp(),
+      };
+
+      const cleanRoomIdForWall = String(params.roomId || '').trim();
+      if (cleanRoomIdForWall) {
+        tx.set(
+          doc(db, 'rooms', cleanRoomIdForWall, 'giftWall', wallGiftId),
+          wallPayload,
+          { merge: true }
+        );
+      }
+      if (canPersistReceiver) {
+        tx.set(
+          doc(db, 'users', receiverId, 'giftWall', wallGiftId),
+          wallPayload,
+          { merge: true }
+        );
+      }
     }
   });
 

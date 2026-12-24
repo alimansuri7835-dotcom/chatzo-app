@@ -2,7 +2,7 @@ import React from 'react';
 import { Gamepad2, Heart, Users, Crown } from 'lucide-react';
 import { Room, User } from '../../types';
 import { RoomLevelEmblem } from '../common/RoomLevelBadge';
-import { calculateRoomLevelProgress, clampRoomLevel } from '../../config/roomLevels';
+import { calculateRoomLevelProgress, clampRoomLevel, getSafeRoomPoints } from '../../config/roomLevels';
 import {
   FUN_GAME_LABELS,
   resolveRoomCardTheme,
@@ -49,12 +49,10 @@ export const RoomLevelCard: React.FC<RoomLevelCardProps> = ({
   visitedAgoLabel,
 }) => {
   const isChatzoOfficial = isChatzoOfficialChatroom(room);
-  const rawRoomPoints = Math.max(0, Math.floor(Number(room.roomPoints ?? room.exp ?? 0) || 0));
+  const rawRoomPoints = getSafeRoomPoints(room);
   const pointsLevel = calculateRoomLevelProgress(rawRoomPoints).currentLevel;
   const effectiveLevel = clampRoomLevel(
-    room.roomLevelResetV1 === false
-      ? 0
-      : Math.max(Number(room.level ?? room.roomLevel ?? 0) || 0, pointsLevel)
+    Math.max(Number(room.level ?? room.roomLevel ?? 0) || 0, pointsLevel)
   );
   const cardTheme = resolveRoomCardTheme(room);
 

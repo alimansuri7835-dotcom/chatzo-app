@@ -5,8 +5,7 @@ export type MonthlyTopCategory =
 
 export type MonthlyTopRank = 1 | 2 | 3;
 
-export const MONTHLY_TOP_FRAMES_VIDEO_URL =
-  '/assets/aistudio/eslamusser_ssspin.io_1796471924_0bd57103.mp4';
+export const MONTHLY_TOP_FRAMES_VIDEO_URL = '';
 
 export interface MonthlyTopRibbonOverlay {
   text: 'TOP1' | 'TOP2' | 'TOP3';
@@ -379,10 +378,9 @@ export const MONTHLY_TOP_CATEGORIES: {
 ];
 
 export function resolveMonthlyTopFrame(
-  frameId?: string | null
+  _frameId?: string | null
 ): MonthlyTopFrameConfig | null {
-  if (!frameId) return null;
-  return MONTHLY_TOP_FRAME_BY_ID[frameId] || null;
+  return null;
 }
 
 export function getMonthlyTopFrame(

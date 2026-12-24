@@ -6,10 +6,12 @@ import {
   resolveGiftWallCanonicalId,
 } from '../../utils/giftWallConfig';
 import { useApp } from '../../context/AppContext';
+import { GiftWallGrid } from '../common/GiftWallGrid';
 
 interface GiftWallModalProps {
   isOpen: boolean;
   onClose: () => void;
+  userId?: string;
   userName: string;
   userAvatar?: string;
   giftWall?: GiftWallEntry[];
@@ -55,6 +57,7 @@ function formatGiftDate(timestamp?: number): string {
 export const GiftWallModal: React.FC<GiftWallModalProps> = ({
   isOpen,
   onClose,
+  userId,
   userName,
   userAvatar,
   giftWall = [],
@@ -270,8 +273,8 @@ export const GiftWallModal: React.FC<GiftWallModalProps> = ({
     };
   }, [giftWall, liveGifts, brokenMediaSlotIds]);
 
-  const [activeTab, setActiveTab] = useState<'all' | 'lit'>(() =>
-    litSlots.length > 0 ? 'lit' : 'all'
+  const [activeTab, setActiveTab] = useState<'all' | 'lit' | 'wall'>(() =>
+    userId ? 'wall' : litSlots.length > 0 ? 'lit' : 'all'
   );
 
   useEffect(() => {
@@ -600,19 +603,53 @@ export const GiftWallModal: React.FC<GiftWallModalProps> = ({
               >
                 Lit
               </span>
-              <div
-                className={`w-4 h-[3px] rounded-full mt-1 transition-all ${
-                  activeTab === 'lit'
-                    ? 'bg-[#22d3ee] shadow-[0_0_8px_#22d3ee]'
-                    : 'bg-transparent'
-                }`}
-              />
-            </button>
+                <div
+                  className={`w-4 h-[3px] rounded-full mt-1 transition-all ${
+                    activeTab === 'lit'
+                      ? 'bg-[#22d3ee] shadow-[0_0_8px_#22d3ee]'
+                      : 'bg-transparent'
+                  }`}
+                />
+              </button>
+
+            {userId && (
+              <>
+                <div className="w-[1px] h-3.5 bg-sky-300/25" />
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('wall')}
+                  className="flex-1 flex flex-col items-center justify-center py-1.5 cursor-pointer"
+                >
+                  <span
+                    className={`text-[15px] transition ${
+                      activeTab === 'wall'
+                        ? 'text-white font-bold'
+                        : 'text-slate-400/80 font-medium hover:text-white/80'
+                    }`}
+                  >
+                    Gift Wall
+                  </span>
+                  <div
+                    className={`w-4 h-[3px] rounded-full mt-1 transition-all ${
+                      activeTab === 'wall'
+                        ? 'bg-amber-300 shadow-[0_0_8px_#fcd34d]'
+                        : 'bg-transparent'
+                    }`}
+                  />
+                </button>
+              </>
+            )}
           </div>
 
-          {/* 4-Column Shield-Pedestal Gift Grid */}
+          {/* 4-Column Shield-Pedestal Gift Grid OR Live Firestore Gift Wall */}
           <div className="flex-1 overflow-y-auto px-3.5 pt-2 pb-10">
-            {displayedSlots.length === 0 ? (
+            {activeTab === 'wall' && userId ? (
+              <GiftWallGrid
+                scope="user"
+                targetId={userId}
+                emptyText={`${userName} has not unlocked any gifts yet`}
+              />
+            ) : displayedSlots.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center px-6">
                 <div className="w-14 h-14 rounded-full bg-sky-500/10 border border-sky-400/20 flex items-center justify-center mb-3">
                   <Sparkles className="w-6 h-6 text-[#22d3ee]" />

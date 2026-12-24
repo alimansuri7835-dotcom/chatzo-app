@@ -4,10 +4,9 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { User, CinematicArrivalAnimationId } from '../../types';
 import { VipTierName } from '../common/VipBadge';
 
-export const FIRST_RECHARGE_ENTRY_VIDEO_URL =
-  '/assets/aistudio/1st-recharge-entry_8sW6y6B1_f251da4e.mp4';
+export const FIRST_RECHARGE_ENTRY_VIDEO_URL = '';
 
-export const DEFAULT_ID_ENTRY_VIDEO_URL = FIRST_RECHARGE_ENTRY_VIDEO_URL;
+export const DEFAULT_ID_ENTRY_VIDEO_URL = '';
 
 export interface VipEntranceEvent {
   id: string;
@@ -198,7 +197,8 @@ export const VipEntranceOverlay: React.FC<VipEntranceOverlayProps> = ({
 
   if (!entrance) return null;
 
-  const entryVideoSrc = entrance.videoUrl || DEFAULT_ID_ENTRY_VIDEO_URL;
+  const entryVideoSrc = entrance.videoUrl || '';
+  if (!entryVideoSrc) return null;
   const userAvatar = entrance.user.avatar || '';
 
   return (

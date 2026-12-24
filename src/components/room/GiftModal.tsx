@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { soundEngine } from '../../utils/soundEffects';
 import { GiftVisualIcon } from './GiftVisualIcon';
+import { AlphaKeyGiftMedia } from '../common/AlphaKeyGiftMedia';
+import { shouldDefaultRemoveBlackBg } from '../../utils/giftLumaMatte';
 import { isCouplePair } from '../../utils/giftTypes';
 import {
   RELATIONSHIP_CARDS_CONFIG,
@@ -1285,23 +1287,44 @@ export const GiftModal: React.FC<GiftModalProps> = ({ isOpen, onClose, targetUse
                           {topBadgeText}
                         </span>
 
-                        <div className="w-13 h-13 my-0.5 flex items-center justify-center overflow-hidden relative">
+                        <div className="w-13 h-13 my-0.5 flex items-center justify-center overflow-hidden relative bg-transparent">
                           {isValidImageUrl(media.imageUrl) ? (
-                            <img
-                              src={media.imageUrl}
+                            <AlphaKeyGiftMedia
+                              src={media.imageUrl || ''}
+                              isVideo={false}
+                              enabled={
+                                typeof (media.matchedGift as any)?.removeBlackBg === 'boolean'
+                                  ? (media.matchedGift as any).removeBlackBg
+                                  : shouldDefaultRemoveBlackBg(
+                                      (media.matchedGift as any)?.mediaType ||
+                                        (/\.gif(\?|$)/i.test(media.imageUrl || '') ? 'gif' : 'png')
+                                    )
+                              }
+                              threshold={(media.matchedGift as any)?.lumaThreshold}
+                              softness={(media.matchedGift as any)?.lumaSoftness}
+                              thumbnailMode
                               alt={bagItem.name}
-                              className="w-11 h-11 object-contain drop-shadow-sm rounded-lg"
+                              debugContext={`bag-img:${bagItem.name}`}
+                              className="w-11 h-11 rounded-lg bg-transparent object-contain"
                             />
                           ) : isValidVideoUrl(media.videoUrl) ? (
-                            <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-900 shadow-sm border border-indigo-200/70">
-                              <video
-                                src={`${media.videoUrl}#t=0.1`}
-                                autoPlay
-                                loop
-                                muted
-                                playsInline
-                                preload="metadata"
-                                className="w-full h-full object-cover pointer-events-none"
+                            <div className="w-11 h-11 rounded-xl overflow-hidden bg-transparent flex items-center justify-center">
+                              <AlphaKeyGiftMedia
+                                src={media.videoUrl || ''}
+                                isVideo
+                                enabled={
+                                  typeof (media.matchedGift as any)?.removeBlackBg === 'boolean'
+                                    ? (media.matchedGift as any).removeBlackBg
+                                    : shouldDefaultRemoveBlackBg(
+                                        (media.matchedGift as any)?.mediaType || 'mp4'
+                                      )
+                                }
+                                threshold={(media.matchedGift as any)?.lumaThreshold}
+                                softness={(media.matchedGift as any)?.lumaSoftness}
+                                thumbnailMode
+                                alt={bagItem.name}
+                                debugContext={`bag-video:${bagItem.name}`}
+                                className="w-full h-full bg-transparent object-contain pointer-events-none"
                               />
                             </div>
                           ) : flowType === 'bonus' || (flowType === 'chest-bonus' && !bagItem.giftId) ? (
@@ -1399,36 +1422,78 @@ export const GiftModal: React.FC<GiftModalProps> = ({ isOpen, onClose, targetUse
                       </span>
                     )}
 
-                    <div className="w-13 h-13 my-0.5 flex items-center justify-center overflow-hidden relative">
-                      {isValidImageUrl(gift.thumbnailUrl) ? (
-                        <>
-                          <img
-                            src={gift.thumbnailUrl}
-                            alt={gift.name}
-                            onError={(e) => {
-                              const el = e.currentTarget;
-                              el.style.display = 'none';
-                              const fallbackEl = el.nextElementSibling as HTMLElement | null;
-                              if (fallbackEl) fallbackEl.style.display = 'flex';
-                            }}
-                            className="w-11 h-11 object-contain drop-shadow-sm rounded-lg"
-                          />
-                          <div style={{ display: 'none' }} className="items-center justify-center">
-                            <GiftVisualIcon id={gift.id} name={gift.name} icon={gift.icon} size={48} />
-                          </div>
-                        </>
+                    <div className="w-13 h-13 my-0.5 flex items-center justify-center overflow-hidden relative bg-transparent">
+                      {isValidImageUrl(gift.iconUrl || gift.thumbnailUrl) ? (
+                        (() => {
+                          const thumbUrl = gift.iconUrl || gift.thumbnailUrl || '';
+                          const inferType =
+                            (gift as any).mediaType ||
+                            (/\.gif(\?|$)/i.test(thumbUrl)
+                              ? 'gif'
+                              : /\.webp(\?|$)/i.test(thumbUrl)
+                              ? 'webp'
+                              : /\.png(\?|$)/i.test(thumbUrl)
+                              ? 'png'
+                              : '');
+                          const enableKey =
+                            typeof (gift as any).removeBlackBg === 'boolean'
+                              ? (gift as any).removeBlackBg
+                              : shouldDefaultRemoveBlackBg(inferType);
+                          return (
+                            <>
+                              <AlphaKeyGiftMedia
+                                src={thumbUrl}
+                                isVideo={false}
+                                enabled={enableKey}
+                                threshold={(gift as any).lumaThreshold}
+                                softness={(gift as any).lumaSoftness}
+                                thumbnailMode
+                                fallbackIconUrl={
+                                  gift.thumbnailUrl && gift.thumbnailUrl !== thumbUrl
+                                    ? gift.thumbnailUrl
+                                    : undefined
+                                }
+                                alt={gift.name}
+                                debugContext={`tray-img:${gift.name}`}
+                                onError={() => {}}
+                                className="w-11 h-11 rounded-lg bg-transparent object-contain"
+                              />
+                              <div style={{ display: 'none' }} className="items-center justify-center">
+                                <GiftVisualIcon id={gift.id} name={gift.name} icon={gift.icon} size={48} />
+                              </div>
+                            </>
+                          );
+                        })()
                       ) : isValidVideoUrl(gift.videoUrl || gift.animationUrl) ? (
-                        <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-900 shadow-sm border border-indigo-200/70">
-                          <video
-                            src={`${gift.videoUrl || gift.animationUrl}#t=0.1`}
-                            autoPlay
-                            loop
-                            muted
-                            playsInline
-                            preload="metadata"
-                            className="w-full h-full object-cover pointer-events-none"
-                          />
-                        </div>
+                        (() => {
+                          const vidUrl = gift.videoUrl || gift.animationUrl || '';
+                          const enableKey =
+                            typeof (gift as any).removeBlackBg === 'boolean'
+                              ? (gift as any).removeBlackBg
+                              : shouldDefaultRemoveBlackBg((gift as any).mediaType || 'mp4');
+                          const cleanIcon =
+                            isValidImageUrl(gift.iconUrl)
+                              ? gift.iconUrl
+                              : isValidImageUrl(gift.thumbnailUrl)
+                              ? gift.thumbnailUrl
+                              : undefined;
+                          return (
+                            <div className="w-11 h-11 rounded-xl overflow-hidden bg-transparent flex items-center justify-center">
+                              <AlphaKeyGiftMedia
+                                src={vidUrl}
+                                isVideo
+                                enabled={enableKey}
+                                threshold={(gift as any).lumaThreshold}
+                                softness={(gift as any).lumaSoftness}
+                                thumbnailMode
+                                fallbackIconUrl={cleanIcon}
+                                alt={gift.name}
+                                debugContext={`tray-video:${gift.name}`}
+                                className="w-full h-full bg-transparent object-contain pointer-events-none"
+                              />
+                            </div>
+                          );
+                        })()
                       ) : (
                         <GiftVisualIcon id={gift.id} name={gift.name} icon={gift.icon} size={48} />
                       )}

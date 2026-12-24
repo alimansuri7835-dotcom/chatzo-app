@@ -31,6 +31,8 @@ import {
   Store,
   Coins,
   FileText,
+  Clapperboard,
+  Frame,
 } from 'lucide-react';
 import { AdminRechargeAgencySection } from './AdminRechargeAgencySection';
 import { AdminAgencyQuotaSection } from './AdminAgencyQuotaSection';
@@ -70,7 +72,9 @@ import { AdminGiftTransactionsSection } from './AdminGiftTransactionsSection';
 import { AdminReferralCommissionsSection } from './AdminReferralCommissionsSection';
 import { AdminGameWinControlSection } from './AdminGameWinControlSection';
 import { AdminMasterEventBuilderSection } from './AdminMasterEventBuilderSection';
-import { AdminMasterGiftsSection } from './AdminMasterGiftsSection';
+import { AdminGiftAddStudioSection } from './AdminGiftAddStudioSection';
+import { AdminFrameStudioSection } from './AdminFrameStudioSection';
+import { AdminEntryStudioSection } from './AdminEntryStudioSection';
 import { AdminTournamentTeamApprovalsSection } from './AdminTournamentTeamApprovalsSection';
 import { DynamicEventCenterModal } from '../events/DynamicEventCenterModal';
 import { LiveEventCampaign } from '../../services/liveEventCampaignService';
@@ -89,7 +93,9 @@ interface MasterAdminConsoleModalProps {
 type AdminWorkspaceTab =
   | 'roles'
   | 'vault'
-  | 'gifts'
+  | 'gift_add_studio'
+  | 'frame_studio'
+  | 'entry_studio'
   | 'diamonds'
   | 'gift_splits'
   | 'referrals'
@@ -320,6 +326,8 @@ export const MasterAdminConsoleModal: React.FC<MasterAdminConsoleModalProps> = (
     currentUser?.email?.toLowerCase().trim() === 'alimansuri7835@gmail.com';
   // Strict Official Diamond Grant Gate: ONLY logged-in user with uniqueId === '78350001'
   const isOfficialMasterDiamondAdmin = isOfficialDiamondAdmin(currentUser);
+  // Strict Entry Studio Gate: ONLY when currentUserId === "78350001"
+  const isStrictMaster78350001 = String(currentUser?.uniqueId || '').trim() === '78350001';
   const adminChatzoId = currentUser?.uniqueId || '78350001';
 
   // Quick directory chip for Official Master ID lookup
@@ -366,6 +374,15 @@ export const MasterAdminConsoleModal: React.FC<MasterAdminConsoleModalProps> = (
 
   useEffect(() => {
     if (
+      !isStrictMaster78350001 &&
+      (activeWorkspace === 'entry_studio' ||
+        activeWorkspace === 'gift_add_studio' ||
+        activeWorkspace === 'frame_studio')
+    ) {
+      setActiveWorkspace('roles');
+      return;
+    }
+    if (
       !isOfficialMasterDiamondAdmin &&
       (activeWorkspace === 'diamonds' ||
         activeWorkspace === 'gift_splits' ||
@@ -377,7 +394,7 @@ export const MasterAdminConsoleModal: React.FC<MasterAdminConsoleModalProps> = (
     ) {
       setActiveWorkspace('roles');
     }
-  }, [isOfficialMasterDiamondAdmin, activeWorkspace]);
+  }, [isOfficialMasterDiamondAdmin, isStrictMaster78350001, activeWorkspace]);
 
   const filteredVaultFrames = useMemo(() => {
     const q = frameSearchQuery.trim().toLowerCase();
@@ -925,23 +942,6 @@ export const MasterAdminConsoleModal: React.FC<MasterAdminConsoleModalProps> = (
               type="button"
               onClick={() => {
                 soundEngine.playClick();
-                setActiveWorkspace('gifts');
-              }}
-              className={`py-2 px-2 rounded-xl text-[11px] font-black flex items-center justify-center space-x-1 transition cursor-pointer whitespace-nowrap ${
-                activeWorkspace === 'gifts'
-                  ? 'bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 text-white shadow-md shadow-purple-500/25'
-                  : 'bg-white hover:bg-fuchsia-50 text-fuchsia-800 hover:text-fuchsia-950 border border-fuchsia-300'
-              }`}
-            >
-              <Gift className="w-3.5 h-3.5 shrink-0 text-fuchsia-500" />
-              <span>Gifts</span>
-            </button>
-          )}
-          {isOfficialMasterDiamondAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
                 setActiveWorkspace('events');
               }}
               className={`py-2 px-2 rounded-xl text-[11px] font-black flex items-center justify-center space-x-1 transition cursor-pointer whitespace-nowrap ${
@@ -1044,13 +1044,66 @@ export const MasterAdminConsoleModal: React.FC<MasterAdminConsoleModalProps> = (
               <span>Audit Logs</span>
             </button>
           )}
+          {isStrictMaster78350001 && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveWorkspace('gift_add_studio');
+              }}
+              className={`py-2 px-2 rounded-xl text-[11px] font-black flex items-center justify-center space-x-1 transition cursor-pointer whitespace-nowrap ${
+                activeWorkspace === 'gift_add_studio'
+                  ? 'bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#D97706] text-white shadow-md border border-amber-300/60'
+                  : 'bg-white hover:bg-purple-50 text-[#4C1D95] border border-amber-300'
+              }`}
+            >
+              <Gift className={`w-3.5 h-3.5 shrink-0 ${activeWorkspace === 'gift_add_studio' ? 'text-amber-200' : 'text-amber-600'}`} />
+              <span>Gift Add Studio</span>
+            </button>
+          )}
+          {isStrictMaster78350001 && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveWorkspace('frame_studio');
+              }}
+              className={`py-2 px-2 rounded-xl text-[11px] font-black flex items-center justify-center space-x-1 transition cursor-pointer whitespace-nowrap ${
+                activeWorkspace === 'frame_studio'
+                  ? 'bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#D97706] text-white shadow-md border border-amber-300/60'
+                  : 'bg-white hover:bg-purple-50 text-[#4C1D95] border border-amber-300'
+              }`}
+            >
+              <Frame className={`w-3.5 h-3.5 shrink-0 ${activeWorkspace === 'frame_studio' ? 'text-amber-200' : 'text-amber-600'}`} />
+              <span>Frame Studio</span>
+            </button>
+          )}
+          {isStrictMaster78350001 && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveWorkspace('entry_studio');
+              }}
+              className={`py-2 px-2 rounded-xl text-[11px] font-black flex items-center justify-center space-x-1 transition cursor-pointer whitespace-nowrap ${
+                activeWorkspace === 'entry_studio'
+                  ? 'bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#D97706] text-white shadow-md border border-amber-300/60'
+                  : 'bg-white hover:bg-purple-50 text-[#4C1D95] border border-amber-300'
+              }`}
+            >
+              <Clapperboard className={`w-3.5 h-3.5 shrink-0 ${activeWorkspace === 'entry_studio' ? 'text-amber-200' : 'text-amber-600'}`} />
+              <span>Entry Studio</span>
+            </button>
+          )}
         </div>
 
         {/* ━━━━━━━━━━━━━━━━━━━━ SCROLLABLE BODY ━━━━━━━━━━━━━━━━━━━━ */}
         <div className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-4 bg-[#F8FAFC]">
           {/* 1. USER SEARCH BY 8-DIGIT CHATZO ID (Roles & Vault Workspaces) */}
           {activeWorkspace !== 'diamonds' &&
-            activeWorkspace !== 'gifts' &&
+            activeWorkspace !== 'gift_add_studio' &&
+            activeWorkspace !== 'frame_studio' &&
+            activeWorkspace !== 'entry_studio' &&
             activeWorkspace !== 'gift_splits' &&
             activeWorkspace !== 'referrals' &&
             activeWorkspace !== 'recharges' &&
@@ -1263,10 +1316,30 @@ export const MasterAdminConsoleModal: React.FC<MasterAdminConsoleModalProps> = (
           )}
 
           {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-          {/* WORKSPACE K: MASTER GIFTS CREATOR & MANAGER (78350001)       */}
+          {/* WORKSPACE K1.5: GIFT ADD STUDIO (STRICTLY ID 78350001 ONLY)  */}
           {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-          {activeWorkspace === 'gifts' && isOfficialMasterDiamondAdmin && (
-            <AdminMasterGiftsSection
+          {activeWorkspace === 'gift_add_studio' && isStrictMaster78350001 && (
+            <AdminGiftAddStudioSection
+              currentUser={currentUser}
+              showToast={showToast}
+            />
+          )}
+
+          {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+          {/* WORKSPACE K1.8: FRAME STUDIO (STRICTLY ID 78350001 ONLY)     */}
+          {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+          {activeWorkspace === 'frame_studio' && isStrictMaster78350001 && (
+            <AdminFrameStudioSection
+              currentUser={currentUser}
+              showToast={showToast}
+            />
+          )}
+
+          {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+          {/* WORKSPACE K2: ENTRY STUDIO (STRICTLY ID 78350001 ONLY)       */}
+          {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+          {activeWorkspace === 'entry_studio' && isStrictMaster78350001 && (
+            <AdminEntryStudioSection
               currentUser={currentUser}
               showToast={showToast}
             />

@@ -429,33 +429,36 @@ const Ludo3DPipDice: React.FC<{
 
   return (
     <div
-      className={`relative ${sizeClass} [perspective:420px] select-none flex items-center justify-center ${
-        landedPulse ? 'animate-[ludoDiceLandPop_0.38s_cubic-bezier(0.22,1,0.36,1)]' : ''
+      className={`relative ${sizeClass} [perspective:460px] select-none flex items-center justify-center ${
+        landedPulse ? 'animate-[ludoDiceLandPop_0.34s_cubic-bezier(0.22,1,0.36,1)]' : ''
       }`}
     >
       <div
         style={{
           transformStyle: 'preserve-3d',
+          willChange: 'transform',
           transform: rolling ? undefined : finalTransform,
         }}
-        className={`w-full h-full relative transition-transform duration-700 ease-out ${
-          rolling ? 'animate-[ludoCubeSpinTumble_1s_cubic-bezier(0.22,1,0.36,1)_infinite]' : ''
+        className={`w-full h-full relative ${
+          rolling
+            ? 'animate-[ludoCubeSpinTumble_0.65s_linear_infinite]'
+            : 'transition-transform duration-300 ease-out'
         }`}
       >
         {[
-          { faceNum: 1, trans: 'rotateY(0deg) translateZ(16px)' },
-          { faceNum: 2, trans: 'rotateY(90deg) translateZ(16px)' },
-          { faceNum: 3, trans: 'rotateY(180deg) translateZ(16px)' },
-          { faceNum: 4, trans: 'rotateY(-90deg) translateZ(16px)' },
-          { faceNum: 5, trans: 'rotateX(90deg) translateZ(16px)' },
-          { faceNum: 6, trans: 'rotateX(-90deg) translateZ(16px)' },
+          { faceNum: 1, trans: 'rotateY(0deg) translateZ(17px)' },
+          { faceNum: 2, trans: 'rotateY(90deg) translateZ(17px)' },
+          { faceNum: 3, trans: 'rotateY(180deg) translateZ(17px)' },
+          { faceNum: 4, trans: 'rotateY(-90deg) translateZ(17px)' },
+          { faceNum: 5, trans: 'rotateX(90deg) translateZ(17px)' },
+          { faceNum: 6, trans: 'rotateX(-90deg) translateZ(17px)' },
         ].map(({ faceNum, trans }) => {
           const pips = PIP_LAYOUTS[faceNum] || PIP_LAYOUTS[1];
           return (
             <div
               key={faceNum}
-              style={{ transform: trans, backfaceVisibility: 'hidden' }}
-              className="absolute inset-0 rounded-[8px] bg-gradient-to-br from-white via-[#f8f4ea] to-[#e8dcb8] border border-[#bfae8d] shadow-[0_4px_10px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.95)] grid grid-cols-3 grid-rows-3 place-items-center p-1"
+              style={{ transform: trans, backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
+              className="absolute inset-0 rounded-[8px] bg-gradient-to-br from-white via-[#f8f4ea] to-[#e8dcb8] border border-[#bfae8d] shadow-[inset_0_1px_2px_rgba(255,255,255,0.95)] grid grid-cols-3 grid-rows-3 place-items-center p-1"
             >
               {Array.from({ length: 9 }).map((_, idx) => {
                 const hasPip = pips.includes(idx);
@@ -870,10 +873,9 @@ export const LudoChatRoomView: React.FC<LudoChatRoomViewProps> = ({
         if (isRemoteRollingActive) {
           setIsRolling(true);
           setDiceLandedPulse(false);
-          if (!remoteRollIntervalRef.current) {
-            remoteRollIntervalRef.current = window.setInterval(() => {
-              setRollingDisplayFace((prev) => (prev % 6) + 1);
-            }, 110);
+          if (remoteRollIntervalRef.current) {
+            window.clearInterval(remoteRollIntervalRef.current);
+            remoteRollIntervalRef.current = null;
           }
         } else if (!isLocalRollingRef.current) {
           if (remoteRollIntervalRef.current) {
@@ -1367,9 +1369,7 @@ export const LudoChatRoomView: React.FC<LudoChatRoomViewProps> = ({
         });
       }
 
-      rollIntervalRef.current = window.setInterval(() => {
-        setRollingDisplayFace((prev) => (prev % 6) + 1);
-      }, 110);
+      // Do not run setInterval re-renders during the 3D CSS tumble — all 6 cube faces render smoothly at 60fps on the GPU.
 
       // Pity Rule: while player has 0 active tokens on the board (and tokens in yard),
       // guarantee a 6 within at most 10 rolls (on miss count >= 9).
@@ -1543,8 +1543,8 @@ export const LudoChatRoomView: React.FC<LudoChatRoomViewProps> = ({
               pendingSyncRef.current = syncPromise;
             }
           }
-        }, 260);
-      }, 940);
+        }, 220);
+      }, 680);
     },
     [
       activeTurnColor,
@@ -2288,7 +2288,7 @@ export const LudoChatRoomView: React.FC<LudoChatRoomViewProps> = ({
             title={isMyTurn ? 'Tap dice to roll' : `${activeSlotName} rolling`}
           >
             <Ludo3DPipDice
-              value={isRolling ? rollingDisplayFace : diceValue}
+              value={diceValue}
               rolling={isRolling}
               landedPulse={diceLandedPulse}
               sizeClass="w-8.5 h-8.5"

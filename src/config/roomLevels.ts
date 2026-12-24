@@ -696,6 +696,21 @@ export interface RoomLevelProgressResult {
 }
 
 /**
+ * Returns the highest valid non-negative cumulative room XP stored across `roomPoints` and `exp`,
+ * ensuring a stale `0` in one field never hides or resets accumulated XP in the other.
+ */
+export function getSafeRoomPoints(
+  data?: { roomPoints?: number | string | null; exp?: number | string | null } | null
+): number {
+  if (!data) return 0;
+  const rp = Number(data.roomPoints);
+  const exp = Number(data.exp);
+  const validRp = Number.isFinite(rp) && rp > 0 ? Math.floor(rp) : 0;
+  const validExp = Number.isFinite(exp) && exp > 0 ? Math.floor(exp) : 0;
+  return Math.max(validRp, validExp);
+}
+
+/**
  * Pure cumulative calculation for Chatzo Room Levels (Lv.0 to Lv.20)
  */
 export function calculateRoomLevelProgress(roomPointsInput: number = 0): RoomLevelProgressResult {

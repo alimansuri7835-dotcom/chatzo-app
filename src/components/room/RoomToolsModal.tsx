@@ -402,7 +402,7 @@ export const RoomToolsModal: React.FC<RoomToolsModalProps> = ({
     sendRoomMessage,
     openSendLuckyBagModal,
     showToast,
-    setPickMeMode,
+    startPickMeRound,
     isCharismaCounterOn,
     setRoomCharismaCounterMode,
     resetRoomCharismaCounter,
@@ -435,8 +435,7 @@ export const RoomToolsModal: React.FC<RoomToolsModalProps> = ({
           return;
         }
         onClose();
-        setPickMeMode(true);
-        showToast('💗 PickMe Mode On! Tap a user to Pick', 'info');
+        startPickMeRound();
       },
     },
     {

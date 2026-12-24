@@ -14,6 +14,7 @@ import { useApp } from '../../context/AppContext';
 import { soundEngine } from '../../utils/soundEffects';
 import { updateUserProfileInFirestore, saveCachedProfile } from '../../services/userService';
 import { PRESET_AVATAR_DATA_URIS } from '../../utils/freshPlaceholders';
+import { AvatarCropModal } from './AvatarCropModal';
 
 const PRESET_AVATARS = PRESET_AVATAR_DATA_URIS.slice(0, 6);
 
@@ -49,6 +50,7 @@ export const ProfileOnboardingModal: React.FC<ProfileOnboardingModalProps> = ({
   const [dob, setDob] = useState(user.dob || user.birthday || '2002-01-01');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Sync initial state when modal opens
@@ -84,42 +86,19 @@ export const ProfileOnboardingModal: React.FC<ProfileOnboardingModalProps> = ({
   const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Image size should be less than 10MB');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
       if (!rawDataUrl) return;
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxDim = 256;
-          let w = img.width || maxDim;
-          let h = img.height || maxDim;
-          if (w > maxDim || h > maxDim) {
-            if (w >= h) {
-              h = Math.max(1, Math.round((h * maxDim) / w));
-              w = maxDim;
-            } else {
-              w = Math.max(1, Math.round((w * maxDim) / h));
-              h = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, w, h);
-            const compressed = canvas.toDataURL('image/jpeg', 0.8);
-            setAvatar(compressed);
-            return;
-          }
-        } catch {}
-        setAvatar(rawDataUrl);
-      };
-      img.onerror = () => setAvatar(rawDataUrl);
-      img.src = rawDataUrl;
+      setCropImageSrc(rawDataUrl);
     };
     reader.readAsDataURL(file);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   // Calculate age and zodiac
@@ -410,6 +389,17 @@ export const ProfileOnboardingModal: React.FC<ProfileOnboardingModalProps> = ({
           </button>
         </form>
       </div>
+
+      {/* Interactive Zoom / Crop DP Modal */}
+      <AvatarCropModal
+        isOpen={Boolean(cropImageSrc)}
+        imageSrc={cropImageSrc}
+        onCancel={() => setCropImageSrc(null)}
+        onConfirm={(croppedDataUrl) => {
+          setAvatar(croppedDataUrl);
+          setCropImageSrc(null);
+        }}
+      />
     </div>
   );
 };

@@ -128,7 +128,7 @@ export const CinematicGiftOverlay: React.FC = () => {
   return (
     <AnimatePresence>
       <div
-        className={`fixed inset-0 z-[70] pointer-events-none select-none overflow-hidden transition-all duration-300 ${
+        className={`fixed inset-0 z-[46] pointer-events-none select-none overflow-hidden transition-all duration-300 ${
           screenShake > 0.1 ? 'animate-shake' : ''
         }`}
       >
@@ -187,7 +187,10 @@ export const CinematicGiftOverlay: React.FC = () => {
         </div>
 
         {/* Top Control Bar: Audio Toggle (Auto-closes when animation completes) */}
-        <div className="absolute top-4 right-4 z-40 flex items-center pointer-events-auto">
+        <div
+          className="absolute right-4 z-40 flex items-center pointer-events-auto"
+          style={{ top: 'calc(var(--safe-top) + 4rem)' }}
+        >
           {/* Mute toggle */}
           <button
             type="button"

@@ -126,7 +126,7 @@ export const RocketLaunchOverlay: React.FC = () => {
 
   return (
     <div
-      className={`fixed inset-0 z-50 pointer-events-none flex flex-col justify-between overflow-hidden transition-colors duration-700 ${
+      className={`fixed inset-0 z-[45] pointer-events-none flex flex-col justify-between overflow-hidden transition-colors duration-700 ${
         status === 'countdown'
           ? 'bg-black/60 backdrop-blur-[2px]'
           : animationPhase === 'hovering' || status === 'launching'

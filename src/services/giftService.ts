@@ -104,10 +104,39 @@ export function normalizeGiftData(gift: Partial<GiftItem> & { id: string }): Man
       ? 'Blazing golden flame eagle soaring with fiery wings video gift'
       : gift.description || 'Special Chatzo virtual gift';
 
-  const price = gift.diamondPrice ?? (gift.coinPrice ? Math.max(1, Math.round(gift.coinPrice / 10)) : 100);
-  const coinPrice = gift.coinPrice ?? (gift.price ? gift.price * 10 : price * 10);
-  const duration = gift.duration ?? gift.animationDuration ?? 5;
+  const rawMediaType = typeof (gift as any).mediaType === 'string'
+    ? String((gift as any).mediaType).toLowerCase()
+    : '';
+  const isUrlOnlyStudioGift = Boolean(
+    (rawMediaType === 'mp4' ||
+      rawMediaType === 'webm' ||
+      rawMediaType === 'gif' ||
+      rawMediaType === 'webp' ||
+      rawMediaType === 'png') &&
+      (gift.iconUrl !== undefined || gift.durationMs !== undefined || gift.createdBy === '78350001')
+  );
+  const rawStudioDurationMs =
+    Number.isFinite(Number((gift as any).durationMs)) && Number((gift as any).durationMs) > 0
+      ? Math.round(Number((gift as any).durationMs))
+      : 0;
+  const studioIconUrl =
+    typeof (gift as any).iconUrl === 'string' && (gift as any).iconUrl.trim().startsWith('https://')
+      ? (gift as any).iconUrl.trim()
+      : '';
+
+  const price = isUrlOnlyStudioGift
+    ? Math.max(0, Math.round(Number(gift.price ?? gift.diamondPrice ?? gift.coinPrice ?? 0)))
+    : (gift.diamondPrice ?? (gift.coinPrice ? Math.max(1, Math.round(gift.coinPrice / 10)) : 100));
+  const coinPrice = isUrlOnlyStudioGift
+    ? (typeof gift.coinPrice === 'number' && gift.coinPrice > 0 ? gift.coinPrice : price)
+    : (gift.coinPrice ?? (gift.price ? gift.price * 10 : price * 10));
+  const duration = rawStudioDurationMs > 0
+    ? Math.max(0.5, rawStudioDurationMs / 1000)
+    : (gift.duration ?? gift.animationDuration ?? 5);
   const isActive = gift.isActive ?? gift.active !== false;
+
+  const isStudioVideo = rawMediaType === 'mp4' || rawMediaType === 'webm';
+  const resolvedAnimUrl = gift.animationUrl || gift.svgaUrl || gift.videoUrl || gift.webpUrl || gift.gifUrl || '';
 
   const item: ManagedGift = {
     id: gift.id,
@@ -115,10 +144,11 @@ export function normalizeGiftData(gift: Partial<GiftItem> & { id: string }): Man
     category: gift.category || 'Popular',
     categories: gift.categories && gift.categories.length > 0 ? gift.categories : [gift.category || 'Popular'],
     price,
-    diamondPrice: price,
+    diamondPrice: isUrlOnlyStudioGift ? price : price,
     coinPrice,
     icon: resolvedIcon,
     thumbnailUrl:
+      studioIconUrl ||
       gift.imageUrl ||
       (gift.thumbnailUrl &&
       typeof gift.thumbnailUrl === 'string' &&
@@ -135,21 +165,58 @@ export function normalizeGiftData(gift: Partial<GiftItem> & { id: string }): Man
             resolvedIcon.startsWith('blob:'))
         ? resolvedIcon
         : ''),
-    imageUrl: gift.imageUrl || (gift.thumbnailUrl && !gift.thumbnailUrl.includes('.mp4') && !gift.thumbnailUrl.includes('.svga') ? gift.thumbnailUrl : ''),
-    gifUrl: gift.gifUrl || (gift.animationUrl && gift.animationUrl.includes('.gif') ? gift.animationUrl : ''),
-    webpUrl: gift.webpUrl || (gift.animationUrl && gift.animationUrl.includes('.webp') ? gift.animationUrl : ''),
+    imageUrl:
+      studioIconUrl ||
+      gift.imageUrl ||
+      (gift.thumbnailUrl && !gift.thumbnailUrl.includes('.mp4') && !gift.thumbnailUrl.includes('.svga') ? gift.thumbnailUrl : ''),
+    gifUrl: gift.gifUrl || ((rawMediaType === 'gif' || (gift.animationUrl && gift.animationUrl.includes('.gif'))) ? resolvedAnimUrl : ''),
+    webpUrl: gift.webpUrl || ((rawMediaType === 'webp' || (gift.animationUrl && gift.animationUrl.includes('.webp'))) ? resolvedAnimUrl : ''),
     svgaUrl: gift.svgaUrl || (gift.animationUrl && (gift.animationUrl.includes('.svga') || gift.animationUrl.startsWith('data:application') || gift.animationUrl.startsWith('blob:')) ? gift.animationUrl : ''),
-    videoUrl: gift.videoUrl || (gift.animationUrl && (gift.animationUrl.includes('.mp4') || gift.animationUrl.includes('.webm')) ? gift.animationUrl : ''),
+    videoUrl: gift.videoUrl || ((isStudioVideo || (gift.animationUrl && (gift.animationUrl.includes('.mp4') || gift.animationUrl.includes('.webm')))) ? resolvedAnimUrl : ''),
     audioUrl: gift.audioUrl || gift.soundUrl || '',
-    assetType: gift.assetType || (gift.svgaUrl || (gift.animationUrl && gift.animationUrl.includes('.svga')) ? 'svga' : gift.videoUrl ? 'video' : (gift.webpUrl || (gift.animationUrl && gift.animationUrl.includes('.webp'))) ? 'webp' : gift.gifUrl ? 'gif' : 'image'),
+    assetType:
+      gift.assetType ||
+      (isStudioVideo
+        ? 'video'
+        : rawMediaType === 'gif'
+        ? 'gif'
+        : rawMediaType === 'webp'
+        ? 'webp'
+        : rawMediaType === 'png'
+        ? 'image'
+        : gift.svgaUrl || (gift.animationUrl && gift.animationUrl.includes('.svga'))
+        ? 'svga'
+        : gift.videoUrl
+        ? 'video'
+        : gift.webpUrl || (gift.animationUrl && gift.animationUrl.includes('.webp'))
+        ? 'webp'
+        : gift.gifUrl
+        ? 'gif'
+        : 'image'),
     animationType: gift.animationType || 'sparkle',
-    animationUrl: gift.animationUrl || gift.svgaUrl || gift.videoUrl || gift.webpUrl || gift.gifUrl || '',
+    animationUrl: resolvedAnimUrl,
     soundUrl: gift.soundUrl || gift.audioUrl || '',
     soundEffect: gift.soundEffect || 'fanfare',
     currency: 'Diamonds',
     description: resolvedDescription,
-    effectType: (gift.effectType as any) || (gift.svgaUrl ? 'SVGA Animation' : gift.videoUrl ? 'MP4 Full-Screen Animation' : gift.webpUrl ? 'WebP Animation' : gift.gifUrl ? 'GIF Animation' : 'Static Image'),
-    position: gift.position || (gift.fullScreenEffect || gift.effectType === 'MP4 Full-Screen Animation' || gift.effectType === 'SVGA Animation' ? 'full_screen' : 'center'),
+    effectType:
+      (gift.effectType as any) ||
+      (isStudioVideo
+        ? 'MP4 Full-Screen Animation'
+        : rawMediaType === 'gif'
+        ? 'GIF Animation'
+        : rawMediaType === 'webp'
+        ? 'WebP Animation'
+        : gift.svgaUrl
+        ? 'SVGA Animation'
+        : gift.videoUrl
+        ? 'MP4 Full-Screen Animation'
+        : gift.webpUrl
+        ? 'WebP Animation'
+        : gift.gifUrl
+        ? 'GIF Animation'
+        : 'Static Image'),
+    position: gift.position || (isUrlOnlyStudioGift || gift.fullScreenEffect || gift.effectType === 'MP4 Full-Screen Animation' || gift.effectType === 'SVGA Animation' ? 'full_screen' : 'center'),
     customPositionX: gift.customPositionX ?? 50,
     customPositionY: gift.customPositionY ?? 50,
     duration,
@@ -158,7 +225,7 @@ export function normalizeGiftData(gift: Partial<GiftItem> & { id: string }): Man
     loop: gift.loop ?? gift.loopEnabled ?? false,
     loopEnabled: gift.loopEnabled ?? gift.loop ?? false,
     useMp4Audio: gift.useMp4Audio ?? true,
-    fullScreenEffect: gift.fullScreenEffect ?? (gift.position === 'full_screen' || gift.effectType === 'MP4 Full-Screen Animation'),
+    fullScreenEffect: gift.fullScreenEffect ?? (isUrlOnlyStudioGift || gift.position === 'full_screen' || gift.effectType === 'MP4 Full-Screen Animation'),
     roomBroadcast: gift.roomBroadcast ?? (coinPrice >= 10000),
     globalBroadcast: gift.globalBroadcast ?? (coinPrice >= 60000),
     soundEnabled: gift.soundEnabled ?? true,
@@ -166,7 +233,7 @@ export function normalizeGiftData(gift: Partial<GiftItem> & { id: string }): Man
     effectPriority: gift.effectPriority || (coinPrice >= 50000 ? 3 : 1),
     vipOnly: gift.vipOnly ?? false,
     svipOnly: gift.svipOnly ?? false,
-    cpOnly: gift.cpOnly ?? false,
+    cpOnly: gift.cpOnly ?? (String(gift.category || '').toLowerCase() === 'cp'),
     eventGift: gift.eventGift ?? false,
     limitedGift: gift.limitedGift ?? false,
     startDate: gift.startDate || '',
@@ -180,8 +247,20 @@ export function normalizeGiftData(gift: Partial<GiftItem> & { id: string }): Man
     createdAt: gift.createdAt || new Date().toISOString(),
     updatedAt: gift.updatedAt || new Date().toISOString(),
     createdBy: gift.createdBy || 'System',
-    isLuckyGift: gift.isLuckyGift ?? (gift.category === 'Lucky' || gift.categories?.includes('Lucky')),
-    ...(gift.luckyMaxMultiplier !== undefined ? { luckyMaxMultiplier: gift.luckyMaxMultiplier } : (gift.category === 'Lucky' ? { luckyMaxMultiplier: 1000 } : {})),
+    isLuckyGift: gift.isLuckyGift ?? (String(gift.category || '').toLowerCase() === 'lucky' || gift.categories?.includes('Lucky')),
+    ...(rawMediaType ? { mediaType: rawMediaType as any } : {}),
+    ...(studioIconUrl ? { iconUrl: studioIconUrl } : {}),
+    ...(rawStudioDurationMs > 0 ? { durationMs: rawStudioDurationMs } : {}),
+    ...(typeof (gift as any).fadeEnabled === 'boolean' ? { fadeEnabled: (gift as any).fadeEnabled } : {}),
+    ...(typeof (gift as any).fadeTop === 'number' ? { fadeTop: (gift as any).fadeTop } : {}),
+    ...(typeof (gift as any).fadeBottom === 'number' ? { fadeBottom: (gift as any).fadeBottom } : {}),
+    ...(typeof (gift as any).fadeLeft === 'number' ? { fadeLeft: (gift as any).fadeLeft } : {}),
+    ...(typeof (gift as any).fadeRight === 'number' ? { fadeRight: (gift as any).fadeRight } : {}),
+    ...(gift.bannerStyle ? { bannerStyle: gift.bannerStyle } : {}),
+    ...(typeof gift.comboWindowMs === 'number' && gift.comboWindowMs > 0
+      ? { comboWindowMs: gift.comboWindowMs }
+      : {}),
+    ...(gift.luckyMaxMultiplier !== undefined ? { luckyMaxMultiplier: gift.luckyMaxMultiplier } : (String(gift.category || '').toLowerCase() === 'lucky' ? { luckyMaxMultiplier: 1000 } : {})),
     ...(resolvedBadge ? { badge: resolvedBadge } : {}),
     ...(gift.previewColor ? { previewColor: gift.previewColor } : {}),
     ...(gift.bagCount !== undefined && gift.bagCount !== null ? { bagCount: gift.bagCount } : {}),
@@ -244,42 +323,15 @@ export const DEFAULT_GIFT_CATEGORIES: GiftCategoryDef[] = [
  */
 export function mergeBundledGiftsWithFirestore(
   firestoreGifts: ManagedGift[],
-  explicitlyCleared: boolean
+  _explicitlyCleared: boolean
 ): ManagedGift[] {
   const firestoreById = new Map<string, ManagedGift>();
   for (const g of firestoreGifts || []) {
-    if (g && g.id) {
+    if (g && g.id && !g.deleted) {
       firestoreById.set(g.id, g);
     }
   }
-
-  if (explicitlyCleared) {
-    return Array.from(firestoreById.values()).filter((g) => !g.deleted);
-  }
-
-  const merged: ManagedGift[] = [];
-  const seenIds = new Set<string>();
-
-  for (const baseGift of mockGifts) {
-    const normalizedBase = normalizeGiftData(baseGift);
-    const override = firestoreById.get(normalizedBase.id);
-    if (override) {
-      if (!override.deleted) {
-        merged.push({ ...normalizedBase, ...override });
-      }
-    } else {
-      merged.push(normalizedBase);
-    }
-    seenIds.add(normalizedBase.id);
-  }
-
-  for (const fg of firestoreById.values()) {
-    if (!seenIds.has(fg.id) && !fg.deleted) {
-      merged.push(fg);
-    }
-  }
-
-  return merged;
+  return Array.from(firestoreById.values());
 }
 
 export function subscribeToGifts(
@@ -507,12 +559,12 @@ export async function clearAllGiftsInFirestore(): Promise<{ success: boolean; er
   }
 }
 
-const GIFT_CATALOG_RESET_DOC_ID = 'gift_catalog_reset_v1';
+const GIFT_CATALOG_RESET_DOC_ID = 'gift_catalog_reset_v2';
 let giftCatalogPurgePromise: Promise<void> | null = null;
 
 /**
- * One-time idempotent purge of legacy pre-existing Firestore & IndexedDB gifts.
- * Marks `official_content/gift_catalog_reset_v1` once completed so newly added gifts
+ * One-time idempotent purge of all pre-existing Firestore & IndexedDB gifts.
+ * Marks `official_content/gift_catalog_reset_v2` once completed so newly added gifts
  * remain persisted across reloads and devices.
  */
 export async function ensureInitialGiftCatalogPurged(): Promise<void> {
@@ -521,13 +573,13 @@ export async function ensureInitialGiftCatalogPurged(): Promise<void> {
     try {
       const localDone =
         typeof window !== 'undefined' &&
-        window.localStorage.getItem('chatzo_gift_catalog_reset_v1') === '1';
+        window.localStorage.getItem('chatzo_gift_catalog_reset_v2') === '1';
       const sentinelRef = doc(db, 'official_content', GIFT_CATALOG_RESET_DOC_ID);
       const sentinelSnap = await getDoc(sentinelRef);
       if (sentinelSnap.exists()) {
         if (typeof window !== 'undefined' && !localDone) {
           await clearAllCustomGiftsFromIndexedDB();
-          window.localStorage.setItem('chatzo_gift_catalog_reset_v1', '1');
+          window.localStorage.setItem('chatzo_gift_catalog_reset_v2', '1');
         }
         return;
       }
@@ -536,11 +588,11 @@ export async function ensureInitialGiftCatalogPurged(): Promise<void> {
       }
       await clearAllGiftsInFirestore();
       if (typeof window !== 'undefined') {
-        window.localStorage.setItem('chatzo_gift_catalog_reset_v1', '1');
+        window.localStorage.setItem('chatzo_gift_catalog_reset_v2', '1');
       }
       await setDoc(sentinelRef, {
         purgedAtMs: Date.now(),
-        reason: 'Gift catalog cleared so new gifts can be added fresh',
+        reason: 'All gifts cleared per user request',
       });
     } catch (err) {
       console.warn('[giftService] Initial gift catalog purge check skipped:', err);

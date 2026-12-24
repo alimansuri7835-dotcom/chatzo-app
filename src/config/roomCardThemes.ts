@@ -1,5 +1,5 @@
 import { Room } from '../types';
-import { clampRoomLevel } from './roomLevels';
+import { calculateRoomLevelProgress, clampRoomLevel, getSafeRoomPoints } from './roomLevels';
 
 export interface PartyCardThemePreset {
   id: string;
@@ -186,7 +186,10 @@ export function resolveRoomCardTheme(room: Partial<Room>): PartyCardThemePreset 
   if (explicit) return explicit;
 
   const effectiveLevel = clampRoomLevel(
-    room.roomLevelResetV1 === false ? 0 : Number(room.level ?? room.roomLevel ?? 0)
+    Math.max(
+      Number(room.level ?? room.roomLevel ?? 0) || 0,
+      calculateRoomLevelProgress(getSafeRoomPoints(room)).currentLevel
+    )
   );
   return getDefaultCardThemeForLevel(effectiveLevel);
 }

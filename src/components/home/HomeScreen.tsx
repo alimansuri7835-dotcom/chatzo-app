@@ -24,6 +24,14 @@ import {
   isChatzoOfficialChatroom,
 } from '../../config/officialChatroom';
 import {
+  RecentRoomEntry,
+  RECENT_ROOMS_UPDATED_EVENT,
+  buildFallbackRoomFromRecent,
+  clearRecentRoomsHistory,
+  fetchRecentRooms,
+  readLocalRecentRooms,
+} from '../../services/recentRoomsService';
+import {
   computeRoomLiveRankScore,
   FUN_GAME_LABELS,
 } from '../../config/roomCardThemes';
@@ -62,11 +70,6 @@ const HOME_TABS: { id: HomeTabId; label: string }[] = [
 
 interface HomeScreenProps {
   searchQuery?: string;
-}
-
-interface RecentRoomEntry {
-  roomId: string;
-  enteredAt: number;
 }
 
 interface ChatzoEvent {
@@ -231,32 +234,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ searchQuery = '' }) => {
     return () => window.removeEventListener('chatzo-close-top-modal', handleCloseModalEvent);
   }, [activeMonthlyLeaderboard, selectedEventModal, isGlobalRocketPopupOpen, isSearchOpen]);
 
-  // Load 24-hour Recent visited rooms
+  // Load last 10 recently visited rooms (no 24h expiration filter) from localStorage + Firestore
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('chatzo_recent_rooms_24h');
-      const now = Date.now();
-      const oneDayMs = 24 * 60 * 60 * 1000;
+    setRecentEntries(readLocalRecentRooms(user?.id));
+    let cancelled = false;
+    void fetchRecentRooms(user?.id).then((merged) => {
+      if (!cancelled) {
+        setRecentEntries(merged);
+      }
+    });
 
-      let parsed: RecentRoomEntry[] = stored ? JSON.parse(stored) : [];
-      parsed = parsed.filter(
-        (item) =>
-          now - item.enteredAt < oneDayMs &&
-          !item.roomId.startsWith('room-') &&
-          item.roomId !== 'official-office'
-      );
-      localStorage.setItem('chatzo_recent_rooms_24h', JSON.stringify(parsed));
-      setRecentEntries(parsed);
-    } catch {
-      setRecentEntries([]);
-    }
-  }, [rooms]);
+    const handleRecentUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<RecentRoomEntry[]>).detail;
+      if (Array.isArray(detail)) {
+        setRecentEntries(detail);
+      } else {
+        setRecentEntries(readLocalRecentRooms(user?.id));
+      }
+    };
+
+    window.addEventListener(RECENT_ROOMS_UPDATED_EVENT, handleRecentUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(RECENT_ROOMS_UPDATED_EVENT, handleRecentUpdated);
+    };
+  }, [user?.id, selectedCategory]);
 
   const handleClearRecentHistory = () => {
     soundEngine.playClick();
-    localStorage.removeItem('chatzo_recent_rooms_24h');
+    void clearRecentRoomsHistory(user?.id);
     setRecentEntries([]);
-    showToast('Recent 24H visited rooms cleared', 'info');
+    showToast('Recently visited rooms cleared', 'info');
   };
 
   const ownRoom = rooms.find(
@@ -313,17 +321,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ searchQuery = '' }) => {
     });
   }, [rooms]);
 
-  // Tab 2: Recent visited rooms
+  // Tab 2: Recent visited rooms (last 10, newest first, no 24h expiration)
   const recentRoomsList = useMemo(() => {
-    const now = Date.now();
-    const oneDayMs = 24 * 60 * 60 * 1000;
-    return recentEntries
-      .filter((entry) => now - entry.enteredAt < oneDayMs)
-      .map((entry) => {
-        const found = rooms.find((r) => r.id === entry.roomId);
-        return { room: found, enteredAt: entry.enteredAt };
-      })
-      .filter((item): item is { room: Room; enteredAt: number } => Boolean(item.room));
+    return recentEntries.slice(0, 10).map((entry) => {
+      const found = rooms.find((r) => r.id === entry.roomId);
+      return {
+        room: found || buildFallbackRoomFromRecent(entry),
+        visitedAt: entry.visitedAt,
+      };
+    });
   }, [recentEntries, rooms]);
 
   // Tab 3: Live PickMe rooms
@@ -622,12 +628,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ searchQuery = '' }) => {
   };
 
   const formatTimeAgo = (timestamp: number) => {
-    const diffSec = Math.floor((Date.now() - timestamp) / 1000);
+    if (!timestamp) return '';
+    const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
     if (diffSec < 60) return 'Just now';
     const diffMin = Math.floor(diffSec / 60);
     if (diffMin < 60) return `${diffMin}m ago`;
     const diffHour = Math.floor(diffMin / 60);
-    return `${diffHour}h ago`;
+    if (diffHour < 24) return `${diffHour}h ago`;
+    const diffDay = Math.floor(diffHour / 24);
+    return `${diffDay}d ago`;
   };
 
   const formatNearbyDistance = (targetUser: User, index: number) => {
@@ -933,14 +942,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ searchQuery = '' }) => {
       )}
 
       {/* =====================================================================
-          TAB 2: RECENT — Recently Visited Chatrooms (24H)
+          TAB 2: RECENT — Recently Visited Rooms (Last 10)
          ===================================================================== */}
       {selectedCategory === 'Recent' && !searchQuery && (
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-1.5 text-xs font-bold text-[#475569]">
               <Clock className="w-3.5 h-3.5 text-[#0F172A]" />
-              <span>Recently Visited Rooms (24h)</span>
+              <span>Recently Visited Rooms (Last 10)</span>
             </div>
             {recentRoomsList.length > 0 && (
               <button
@@ -959,7 +968,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ searchQuery = '' }) => {
               <Clock className="w-9 h-9 text-slate-400 mx-auto mb-2" />
               <p className="text-sm font-black text-[#0F172A]">No recent chatrooms yet</p>
               <p className="text-[11px] text-[#64748B] mt-1">
-                Rooms you enter will automatically appear here for 24 hours.
+                Your last 10 visited chatrooms will appear here.
               </p>
               <button
                 type="button"
@@ -971,14 +980,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ searchQuery = '' }) => {
             </div>
           ) : (
             <div className="flex flex-col space-y-2.5">
-              {recentRoomsList.map(({ room, enteredAt }, idx) => (
+              {recentRoomsList.map(({ room, visitedAt }, idx) => (
                 <RoomLevelCard
                   key={`${room.id}-${idx}`}
                   room={room}
                   rank={idx + 1}
                   onEnter={enterRoom}
                   onOpenUserProfile={openUserProfile}
-                  visitedAgoLabel={formatTimeAgo(enteredAt)}
+                  visitedAgoLabel={formatTimeAgo(visitedAt)}
                 />
               ))}
             </div>

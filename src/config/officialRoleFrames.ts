@@ -234,7 +234,15 @@ export const OFFICIAL_ROLE_FRAME_IDS = new Set(
 /**
  * Resolves an official role frame config from a role string or frame ID.
  */
-export function resolveOfficialRoleFrame(params: {
+export function resolveOfficialRoleFrame(_params: {
+  role?: UserRoleType | OfficialUserRole | string | null;
+  frameId?: string | null;
+  isSuperAdmin?: boolean;
+}): OfficialRoleFrameConfig | null {
+  return null;
+}
+
+function _unusedResolveOfficialRoleFrame(params: {
   role?: UserRoleType | OfficialUserRole | string | null;
   frameId?: string | null;
   isSuperAdmin?: boolean;
@@ -294,9 +302,8 @@ export function getUserOfficialRoleFrame(
 /**
  * Returns the assigned frameId for an OfficialUserRole (or undefined for regular 'user').
  */
-export function getOfficialFrameIdForRole(role: OfficialUserRole): string | undefined {
-  if (role === 'user') return undefined;
-  return OFFICIAL_ROLE_FRAMES[role]?.frameId;
+export function getOfficialFrameIdForRole(_role: OfficialUserRole): string | undefined {
+  return undefined;
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━ OFFICIAL ROOM ENTRY VIDEO EFFECTS ━━━━━━━━━━━━━━━━━━━━ */
@@ -304,11 +311,9 @@ export function getOfficialFrameIdForRole(role: OfficialUserRole): string | unde
 export const MASTER_ID_LION_ENTRY_ID = 'entry-official-master-lion';
 export const OFFICIAL_ROLE_EAGLE_ENTRY_ID = 'entry-official-role-eagle';
 
-export const MASTER_ID_LION_VIDEO_URL =
-  '/assets/aistudio/WhatsApp_Video_2026-11-09_at_22.38.00_1f0969f2.mp4';
+export const MASTER_ID_LION_VIDEO_URL = '';
 
-export const OFFICIAL_ROLE_EAGLE_VIDEO_URL =
-  '/assets/aistudio/WhatsApp_Video_2026-11-09_at_22.38.00__1__8776eb4b.mp4';
+export const OFFICIAL_ROLE_EAGLE_VIDEO_URL = '';
 
 export const OFFICIAL_ENTRY_EFFECT_IDS = new Set<string>([
   MASTER_ID_LION_ENTRY_ID,
@@ -331,72 +336,8 @@ export interface OfficialEntryEffectConfig {
  * - Master Admin Console roles (`staff_mod`, `agency_owner`, `official_host`) -> Fire Eagle Entry
  */
 export function resolveOfficialEntryEffect(
-  u?: Partial<User> | null
+  _u?: Partial<User> | null
 ): OfficialEntryEffectConfig | null {
-  if (!u) return null;
-
-  const uniqueId = String(u.uniqueId || '').trim();
-  const email = String(u.email || '').toLowerCase().trim();
-  const activeEntry = String(u.activeEntryEffect || u.entranceEffect || '').trim();
-  const role = u.role;
-
-  // Respect explicitly equipped non-official entry effects (e.g., Vault / Store / Luxury MP4 entries)
-  if (
-    activeEntry &&
-    activeEntry !== MASTER_ID_LION_ENTRY_ID &&
-    activeEntry !== OFFICIAL_ROLE_EAGLE_ENTRY_ID
-  ) {
-    return null;
-  }
-
-  // 1. Exclusive Master ID 78350001 -> Inferno Fire Lion Entry
-  if (
-    activeEntry === MASTER_ID_LION_ENTRY_ID ||
-    (!activeEntry && (uniqueId === '78350001' || email === 'alimansuri7835@gmail.com'))
-  ) {
-    return {
-      id: MASTER_ID_LION_ENTRY_ID,
-      title: 'Inferno Fire Lion Entry',
-      subtitle: 'Super Admin • ID 78350001',
-      videoUrl: MASTER_ID_LION_VIDEO_URL,
-      maxDurationSec: 5,
-      icon: '🦁',
-    };
-  }
-
-  // 2. Master Admin Console roles: Staff / Mod, Agency Owner, Official Host, Host, Official -> Fire Eagle Entry
-  if (
-    activeEntry === OFFICIAL_ROLE_EAGLE_ENTRY_ID ||
-    role === 'staff_mod' ||
-    role === 'admin' ||
-    role === 'agency_owner' ||
-    role === 'official_host' ||
-    role === 'host' ||
-    role === 'official'
-  ) {
-    const roleSubtitle =
-      role === 'agency_owner'
-        ? 'Agency Owner • Entered the Room'
-        : role === 'official_host'
-        ? 'Official Host • Entered the Room'
-        : role === 'host'
-        ? 'Verified Host • Entered the Room'
-        : role === 'official'
-        ? 'Official Partner • Entered the Room'
-        : role === 'staff_mod' || role === 'admin'
-        ? 'Staff / Mod • Entered the Room'
-        : 'Official Royal Entry';
-
-    return {
-      id: OFFICIAL_ROLE_EAGLE_ENTRY_ID,
-      title: 'Fire Eagle Royal Entry',
-      subtitle: roleSubtitle,
-      videoUrl: OFFICIAL_ROLE_EAGLE_VIDEO_URL,
-      maxDurationSec: 5,
-      icon: '🦅',
-    };
-  }
-
   return null;
 }
 
@@ -404,25 +345,10 @@ export function resolveOfficialEntryEffect(
  * Returns the assigned official entry effect ID when saving a role in Master Admin Console.
  */
 export function getOfficialEntryIdForRole(
-  role: OfficialUserRole,
-  uniqueId?: string,
-  email?: string
+  _role: OfficialUserRole,
+  _uniqueId?: string,
+  _email?: string
 ): string | undefined {
-  if (
-    String(uniqueId || '').trim() === '78350001' ||
-    String(email || '').toLowerCase().trim() === 'alimansuri7835@gmail.com'
-  ) {
-    return MASTER_ID_LION_ENTRY_ID;
-  }
-  if (
-    role === 'staff_mod' ||
-    role === 'agency_owner' ||
-    role === 'official_host' ||
-    role === 'host' ||
-    role === 'official'
-  ) {
-    return OFFICIAL_ROLE_EAGLE_ENTRY_ID;
-  }
   return undefined;
 }
 

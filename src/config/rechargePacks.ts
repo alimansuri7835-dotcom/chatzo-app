@@ -41,11 +41,9 @@ export const TEN_DAYS_MS = SEVEN_DAYS_MS;
 export const FIRST_RECHARGE_FRAME_ID = 'frame-first-recharge';
 export const FIRST_RECHARGE_ENTRY_ID = 'cyber_car_entry';
 
-export const FIRST_RECHARGE_BONUS_ENTRY_VIDEO_URL =
-  '/assets/aistudio/1st-recharge-entry_8sW6y6B1_f251da4e.mp4';
+export const FIRST_RECHARGE_BONUS_ENTRY_VIDEO_URL = '';
 
-export const FIRST_RECHARGE_BONUS_FRAME_VIDEO_URL =
-  '/assets/aistudio/eslamusser_ssspin.io_1796456651_54ed48b0.mp4';
+export const FIRST_RECHARGE_BONUS_FRAME_VIDEO_URL = '';
 
 /**
  * Razorpay Live Checkout Configuration

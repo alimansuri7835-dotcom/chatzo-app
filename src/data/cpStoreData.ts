@@ -19,51 +19,7 @@ export const CP_LEVELS_CONFIG: CpLevelInfo[] = [
 ];
 
 export const CP_STORE_ITEMS: CpStoreItem[] = [
-  // 1. COUPLE FRAMES
-  {
-    id: 'cp-frame-1',
-    name: 'Twin Swans Crystal Frame',
-    category: 'frames',
-    price: 15000,
-    requiredCpLevel: 1,
-    icon: '🦢',
-    previewColor: '#e879f9',
-    description: 'Elegant dual crystal swans facing each other with gentle shimmering glow.',
-    tag: 'Popular',
-  },
-  {
-    id: 'cp-frame-2',
-    name: 'Rose Gold Infinity Frame',
-    category: 'frames',
-    price: 35000,
-    requiredCpLevel: 2,
-    icon: '💍',
-    previewColor: '#f43f5e',
-    description: 'Twirling intertwined rose-gold infinity bands studded with tiny diamonds.',
-    tag: 'Romantic',
-  },
-  {
-    id: 'cp-frame-3',
-    name: 'Neon Cyber Hearts Frame',
-    category: 'frames',
-    price: 60000,
-    requiredCpLevel: 3,
-    icon: '💜',
-    previewColor: '#a855f7',
-    description: 'Vibrant pulsing cyberpunk neon purple and fuchsia heart ring with electric glow.',
-    tag: 'Cyber',
-  },
-  {
-    id: 'cp-frame-4',
-    name: 'Royal Golden CP Crown Frame',
-    category: 'frames',
-    price: 120000,
-    requiredCpLevel: 5,
-    icon: '👑',
-    previewColor: '#f59e0b',
-    description: 'Twin gilded monarch crowns with radiant golden sunbeams and emerald crests.',
-    tag: 'Royalty',
-  },
+  // Couple frames removed per user request
 
   // 2. COUPLE EFFECTS
   {
@@ -130,29 +86,7 @@ export const CP_STORE_ITEMS: CpStoreItem[] = [
     description: 'Whirling vortex of crimson rose petals with soft satin wind sound effect.',
   },
 
-  // 4. ENTRY EFFECTS
-  {
-    id: 'cp-ent-1',
-    name: 'Royal Love Carriage',
-    category: 'entry',
-    price: 80000,
-    requiredCpLevel: 3,
-    icon: '🏰',
-    previewColor: '#ec4899',
-    description: 'Enchanted glass and gold carriage arrives with fluttering white doves.',
-    tag: 'Mythic Entry',
-  },
-  {
-    id: 'cp-ent-2',
-    name: 'Cyber Pegasus Duo',
-    category: 'entry',
-    price: 150000,
-    requiredCpLevel: 5,
-    icon: '🦄',
-    previewColor: '#8b5cf6',
-    description: 'Twin winged cyber stallions descend with glowing neon trails and trumpet fanfare.',
-    tag: 'Legendary',
-  },
+  // Entry effects removed per user request
 
   // 5. CHAT EFFECTS
   {
@@ -212,82 +146,8 @@ export interface CpGiftItem {
   cpOnly?: boolean;
 }
 
-export const CP_GIFTS: CpGiftItem[] = [
-  {
-    id: 'gift-cp-candle-love-200k',
-    name: 'I Love You Forever',
-    coinCost: 200000,
-    intimacyBoost: 200000,
-    cpPoints: 20000,
-    cpPointsAdded: 20000,
-    icon: '❤️‍🔥',
-    videoUrl: '/assets/aistudio/b85530109_ssspin.io_1796449780_8f44d1c9.mp4',
-    cpOnly: true,
-    description: 'Exclusive Couple-to-Couple Candlelight I Love You Video Gift!',
-  },
-  {
-    id: 'gift-cp-true-love-150k',
-    name: 'True Love Embrace',
-    coinCost: 150000,
-    intimacyBoost: 150000,
-    cpPoints: 15000,
-    cpPointsAdded: 15000,
-    icon: '💑',
-    videoUrl: '/assets/aistudio/b85530109_ssspin.io_1796449843_ce090c59.mp4',
-    cpOnly: true,
-    description: 'Exclusive Couple-to-Couple Romantic Embrace Video Gift!',
-  },
-  {
-    id: 'cpg-1',
-    name: '99 Roses Bouquet',
-    coinCost: 520,
-    intimacyBoost: 520,
-    cpPoints: 52,
-    cpPointsAdded: 52,
-    icon: '🌹',
-    description: 'A sweet bundle of 99 velvety red roses expressing pure love.',
-  },
-  {
-    id: 'cpg-2',
-    name: 'Eternal Heart Crystal',
-    coinCost: 1314,
-    intimacyBoost: 1314,
-    cpPoints: 131,
-    cpPointsAdded: 131,
-    icon: '💖',
-    description: 'Represents forever and always (1314 lifetime devotion).',
-  },
-  {
-    id: 'cpg-3',
-    name: 'Diamond Engagement Ring',
-    coinCost: 5200,
-    intimacyBoost: 5200,
-    cpPoints: 520,
-    cpPointsAdded: 520,
-    icon: '💍',
-    description: 'A dazzling solitare diamond in pure platinum setting.',
-  },
-  {
-    id: 'cpg-4',
-    name: 'Cupid Love Arrow',
-    coinCost: 10000,
-    intimacyBoost: 10000,
-    cpPoints: 1000,
-    cpPointsAdded: 1000,
-    icon: '🏹',
-    description: 'Golden enchanted arrow that binds two hearts in eternal harmony.',
-  },
-  {
-    id: 'cpg-5',
-    name: 'Valentine Fairy Castle',
-    coinCost: 52000,
-    intimacyBoost: 52000,
-    cpPoints: 5200,
-    cpPointsAdded: 5200,
-    icon: '🏰',
-    description: 'A breathtaking 3D castle with fireworks and full-room couple animation!',
-  },
-];
+// All couple gifts removed per user request
+export const CP_GIFTS: CpGiftItem[] = [];
 
 export const CP_ACHIEVEMENTS: CpAchievement[] = [
   {

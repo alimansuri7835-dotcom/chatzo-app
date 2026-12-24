@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Crown, Gem, Sparkles, X, CheckCircle2 } from 'lucide-react';
 import { ChestContributor, ChestTierWinnerRecord, RoomChestState } from '../../types';
 import {
   ChestBoxTierNumber,
+  formatChestOpenCountdownMMSS,
   getChestTierConfig,
   normalizeChestState,
 } from '../../utils/chestBoxConfig';
@@ -44,10 +45,18 @@ export const RoomChestOpenOverlay: React.FC<RoomChestOpenOverlayProps> = ({
   onClaimDiamonds,
   onClose,
 }) => {
-  const state = normalizeChestState(chestState);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const state = normalizeChestState(chestState, nowMs);
   const tierCfg = tier ? getChestTierConfig(tier) : null;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!tier) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [tier]);
 
   // Deterministic burst particles per tier so animation stays silky smooth
   const particles: BurstParticle[] = useMemo(() => {
@@ -428,20 +437,38 @@ export const RoomChestOpenOverlay: React.FC<RoomChestOpenOverlayProps> = ({
                   <CheckCircle2 className="w-4 h-4 text-emerald-300" />
                   <span>Free Diamonds Claimed!</span>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClaimDiamonds(roomId, tier);
-                  }}
-                  className="px-6 py-2.5 rounded-full bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 hover:brightness-110 text-black text-xs font-black shadow-[0_0_25px_rgba(251,191,36,0.9)] flex items-center gap-1.5 active:scale-95 transition animate-pulse cursor-pointer"
-                >
-                  <Gem className="w-4 h-4 text-cyan-900" />
-                  <span>
-                    CLAIM FREE DIAMONDS ({tierCfg.visitorDiamondMin}–{tierCfg.visitorDiamondMax} 💎)
-                  </span>
-                </button>
-              )
+              ) : (() => {
+                const openedAt = tier ? Number(state.openedAtByTier?.[String(tier)] || 0) : 0;
+                const countdownEndsAt = tier
+                  ? Number(
+                      state.countdownEndsAtByTier?.[String(tier)] ||
+                        (openedAt > 0 ? openedAt + 120_000 : 0)
+                    )
+                  : 0;
+                const isCountdownActive = countdownEndsAt > 0 && nowMs < countdownEndsAt;
+                const mmss = isCountdownActive
+                  ? formatChestOpenCountdownMMSS(countdownEndsAt, nowMs)
+                  : '';
+
+                return isCountdownActive ? (
+                  <div className="px-5 py-2.5 rounded-full bg-indigo-950/90 border border-indigo-300/70 text-indigo-100 text-xs font-black shadow-lg flex items-center gap-1.5 tabular-nums">
+                    <span>⏳ {mmss}</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClaimDiamonds(roomId, tier);
+                    }}
+                    className="px-6 py-2.5 rounded-full bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 hover:brightness-110 text-black text-xs font-black shadow-[0_0_25px_rgba(251,191,36,0.9)] flex items-center gap-1.5 active:scale-95 transition animate-pulse cursor-pointer"
+                  >
+                    <Gem className="w-4 h-4 text-cyan-900" />
+                    <span>
+                      CLAIM FREE DIAMONDS ({tierCfg.visitorDiamondMin}–{tierCfg.visitorDiamondMax} 💎)
+                    </span>
+                  </button>
+                );
+              })()
             ) : (
               <div className="px-4 py-1.5 rounded-full bg-black/65 border border-amber-400/50 text-amber-200 text-[11px] font-black shadow-lg">
                 ✨ Opens at 💎 {tierCfg.targetCoins.toLocaleString()} Gifting!

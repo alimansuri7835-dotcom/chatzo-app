@@ -46,6 +46,15 @@ import {
 } from '../data/roomBackgroundsData';
 import { recordGiftActivityToLiveEvents } from '../services/liveEventCampaignService';
 import {
+  EntryStudioItem,
+  QueuedEntryPlayback,
+  claimEligibleEventEntryGrantsForUser,
+  resolveActiveEntryForUser,
+  subscribeToEntries,
+} from '../services/entryStudioService';
+import { publishGlobalGiftFeedEvent } from '../services/globalGiftFeedService';
+import { recordRecentRoomVisit } from '../services/recentRoomsService';
+import {
   applyAtomicDiamondAction,
   runExclusiveWalletAction,
 } from '../utils/chatzoWalletSync';
@@ -142,7 +151,7 @@ import {
   REMOVED_NORMAL_GIFT_IDS,
 } from '../data/mockData';
 import { soundEngine } from '../utils/soundEffects';
-import { isLuxuryGift, isCouplePair } from '../utils/giftTypes';
+import { isLuxuryGift, isComboRainGift, isCouplePair } from '../utils/giftTypes';
 import { CP_GIFTS } from '../data/cpStoreData';
 import {
   ROOM_CLOSE_MESSAGE_TTL_MS,
@@ -261,6 +270,7 @@ import {
   clampRoomLevel,
   getRoomLevelConfig,
   getRoomNextLevelExp,
+  getSafeRoomPoints,
 } from '../config/roomLevels';
 import {
   mutateRoomProgressAndDailyStats,
@@ -296,7 +306,6 @@ import {
   sanitizeIdToken,
 } from '../utils/seatSyncHelper';
 import {
-  ensureSingleRoomLevelResetV1,
   ensureSingleUserVipResetV1,
   runGlobalEconomyResetV1,
 } from '../services/economyResetService';
@@ -596,9 +605,11 @@ interface AppContextType {
   resetRoomChestCycle: (roomId: string) => Promise<void>;
   activeVipEntrance: VipEntranceEvent | null;
   activeVipAnnouncement: VipEntranceEvent | null;
+  activeQueuedEntry: QueuedEntryPlayback | null;
   triggerVipEntrance: (user: User, room: Room) => void;
   dismissVipEntrance: () => void;
   dismissVipAnnouncement: () => void;
+  advanceEntryQueue: (queueId?: string) => void;
   createGift: (giftData: Partial<ManagedGift>) => Promise<any>;
   addMultipleGifts: (giftsData: Partial<ManagedGift>[]) => Promise<any>;
   restorePresetGifts: () => Promise<number>;
@@ -1176,7 +1187,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!prev || prev.id !== roomId) return prev;
       const capacity = resolveConsistentSeatCapacity({
         roomId: prev.id,
-        roomPoints: Number(prev.roomPoints ?? prev.exp ?? 0),
+        roomPoints: getSafeRoomPoints(prev),
         roomLevel: Number(prev.roomLevel ?? prev.level ?? 0),
         storedSeatCapacity: Number(prev.seatCapacity || 0),
         isOfficialChatroom: Boolean(prev.isOfficialChatroom),
@@ -2537,18 +2548,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           isHost: true,
         };
 
-        const needsRoomReset = docItem.roomLevelResetV1 !== true;
-        if (needsRoomReset) {
-          ensureSingleRoomLevelResetV1(docItem.id, docItem);
-        }
-        const rawPoints = needsRoomReset
-          ? 0
-          : Math.max(0, Math.floor(Number(docItem.roomPoints ?? docItem.exp ?? 0) || 0));
+        const rawPoints = getSafeRoomPoints(docItem);
         const roomProgress = calculateRoomLevelProgress(rawPoints);
-        const storedRoomLevel = needsRoomReset
-          ? 0
-          : clampRoomLevel(Number(docItem.level ?? docItem.roomLevel ?? 0) || 0);
-        const roomLevel = needsRoomReset ? 0 : Math.max(storedRoomLevel, roomProgress.currentLevel);
+        const storedRoomLevel = clampRoomLevel(Number(docItem.level ?? docItem.roomLevel ?? 0) || 0);
+        const roomLevel = Math.max(storedRoomLevel, roomProgress.currentLevel);
         const roomExp = rawPoints;
         const roomNextLevelExp = roomProgress.nextLevelPoints;
         const computedCapacity = isOfficialChatroomDoc
@@ -2635,6 +2638,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           roomAdmins: Array.isArray(docItem.roomAdmins) ? docItem.roomAdmins : [],
           cardThemeId: typeof docItem.cardThemeId === 'string' ? docItem.cardThemeId : undefined,
           isPickMeActive: Boolean(docItem.isPickMeActive),
+          activePickMeRound:
+            docItem.isPickMeActive && docItem.activePickMeRound && typeof docItem.activePickMeRound === 'object'
+              ? (docItem.activePickMeRound as PickMeRound)
+              : null,
           activeFunGame: docItem.activeFunGame || null,
           activeFunGameLabel: docItem.activeFunGameLabel || null,
           lastActivityAtMs: Number(
@@ -2724,6 +2731,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const seenGiftEventIdsRef = useRef<Set<string>>(new Set());
   const giftAnimationQueueRef = useRef<ActiveGiftAnimation[]>([]);
   const activeGiftAnimationRef = useRef<ActiveGiftAnimation | null>(null);
+  const activeGiftAnimationUpdatedAtRef = useRef<number>(0);
   const giftAnimationTimerRef = useRef<number | null>(null);
   const liveGiftsRef = useRef<ManagedGift[]>([]);
 
@@ -2784,7 +2792,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       videoScale: Number(rawGift.videoScale ?? (catalogMatch as any).videoScale ?? 100),
       edgeFade: Number(rawGift.edgeFade ?? (catalogMatch as any).edgeFade ?? 50),
       cpOnly: Boolean(rawGift.cpOnly ?? (catalogMatch as any).cpOnly),
-      removeBlackBg: Boolean(rawGift.removeBlackBg ?? (catalogMatch as any).removeBlackBg),
+      removeBlackBg:
+        typeof rawGift.removeBlackBg === 'boolean'
+          ? rawGift.removeBlackBg
+          : typeof (catalogMatch as any).removeBlackBg === 'boolean'
+          ? (catalogMatch as any).removeBlackBg
+          : undefined,
       transparentBg: Boolean(rawGift.transparentBg ?? (catalogMatch as any).transparentBg ?? true),
       blendMode: rawGift.blendMode || (catalogMatch as any).blendMode || 'normal',
       showSenderReceiverName:
@@ -2809,7 +2822,74 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       giftWallMinCoins: Number(
         rawGift.giftWallMinCoins ?? (catalogMatch as any).giftWallMinCoins ?? 0
       ),
+      mediaType: rawGift.mediaType || (catalogMatch as any).mediaType,
+      icon: rawGift.icon || (catalogMatch as any).icon || '',
+      iconUrl: rawGift.iconUrl || (catalogMatch as any).iconUrl || '',
+      animUrl:
+        (rawGift as any).animUrl ||
+        (catalogMatch as any).animUrl ||
+        rawGift.animationUrl ||
+        (catalogMatch as any).animationUrl ||
+        '',
+      diamonds: Number(
+        (rawGift as any).diamonds ??
+          (catalogMatch as any).diamonds ??
+          rawGift.diamondPrice ??
+          (catalogMatch as any).diamondPrice ??
+          0
+      ) || undefined,
+      showInGlobalChatroom:
+        typeof (rawGift as any).showInGlobalChatroom === 'boolean'
+          ? (rawGift as any).showInGlobalChatroom
+          : (catalogMatch as any).showInGlobalChatroom,
+      durationMs: Number(rawGift.durationMs ?? (catalogMatch as any).durationMs ?? 0) || undefined,
+      fadeEnabled:
+        typeof rawGift.fadeEnabled === 'boolean'
+          ? rawGift.fadeEnabled
+          : (catalogMatch as any).fadeEnabled,
+      fadeTop: rawGift.fadeTop ?? (catalogMatch as any).fadeTop,
+      fadeBottom: rawGift.fadeBottom ?? (catalogMatch as any).fadeBottom,
+      fadeLeft: rawGift.fadeLeft ?? (catalogMatch as any).fadeLeft,
+      fadeRight: rawGift.fadeRight ?? (catalogMatch as any).fadeRight,
+      lumaThreshold:
+        (rawGift as any).lumaThreshold ?? (catalogMatch as any).lumaThreshold,
+      lumaSoftness:
+        (rawGift as any).lumaSoftness ?? (catalogMatch as any).lumaSoftness,
+      bannerStyle: rawGift.bannerStyle || (catalogMatch as any).bannerStyle,
+      comboWindowMs:
+        Number(rawGift.comboWindowMs ?? (catalogMatch as any).comboWindowMs ?? 4000) || 4000,
+      price: rawGift.price ?? (catalogMatch as any).price,
+      createdBy: rawGift.createdBy || (catalogMatch as any).createdBy,
     } as GiftItem;
+  };
+
+  const scheduleActiveGiftTimer = (nextAnim: ActiveGiftAnimation) => {
+    if (giftAnimationTimerRef.current) {
+      window.clearTimeout(giftAnimationTimerRef.current);
+      giftAnimationTimerRef.current = null;
+    }
+    const g = nextAnim.gift as any;
+    const hasVideo = Boolean(
+      g?.videoUrl ||
+        g?.svgaUrl ||
+        (g?.animationUrl &&
+          (String(g.animationUrl).toLowerCase().includes('.mp4') ||
+            String(g.animationUrl).toLowerCase().includes('.webm') ||
+            String(g.animationUrl).toLowerCase().includes('.svga')))
+    );
+    const studioDurMs = Number(g?.durationMs || 0);
+    const explicitAnimDur =
+      studioDurMs > 0 ? studioDurMs / 1000 : Number(g?.animationDuration || 0);
+    const rawDur = explicitAnimDur > 0 ? explicitAnimDur : Number(g?.duration || 0);
+    const fadeOutSec = Math.max(0.2, Math.min(3.0, Number(g?.fadeOutDuration || 0.6)));
+    const fadeOutExtraMs = Math.round(fadeOutSec * 1000) + 250;
+    const targetSec = rawDur > 0 ? Math.min(hasVideo ? 24 : 15, rawDur) : hasVideo ? 16 : 3.5;
+    const durationMs = Math.round(targetSec * 1000) + fadeOutExtraMs;
+    giftAnimationTimerRef.current = window.setTimeout(() => {
+      if (activeGiftAnimationRef.current?.id === nextAnim.id) {
+        playNextQueuedGiftAnimation();
+      }
+    }, durationMs);
   };
 
   const playNextQueuedGiftAnimation = () => {
@@ -2819,34 +2899,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     const nextAnim = giftAnimationQueueRef.current.shift() || null;
     activeGiftAnimationRef.current = nextAnim;
+    activeGiftAnimationUpdatedAtRef.current = nextAnim ? Date.now() : 0;
     setActiveGiftAnimation(nextAnim);
     if (nextAnim) {
-      const g = nextAnim.gift as any;
-      const hasVideo = Boolean(
-        g?.videoUrl ||
-          g?.svgaUrl ||
-          (g?.animationUrl &&
-            (String(g.animationUrl).toLowerCase().includes('.mp4') ||
-              String(g.animationUrl).toLowerCase().includes('.webm') ||
-              String(g.animationUrl).toLowerCase().includes('.svga')))
-      );
-      const explicitAnimDur = Number(g?.animationDuration || 0);
-      const rawDur = explicitAnimDur > 0 ? explicitAnimDur : Number(g?.duration || 0);
-      const fadeOutSec = Math.max(0.2, Math.min(3.0, Number(g?.fadeOutDuration || 0.6)));
-      const fadeOutExtraMs = Math.round(fadeOutSec * 1000) + 250;
-      const targetSec = rawDur > 0 ? Math.min(hasVideo ? 24 : 15, rawDur) : hasVideo ? 16 : 5;
-      const durationMs = Math.round(targetSec * 1000) + fadeOutExtraMs;
-      giftAnimationTimerRef.current = window.setTimeout(() => {
-        if (activeGiftAnimationRef.current?.id === nextAnim.id) {
-          playNextQueuedGiftAnimation();
-        }
-      }, durationMs);
+      scheduleActiveGiftTimer(nextAnim);
     }
   };
 
   const enqueueGiftAnimation = (anim: ActiveGiftAnimation) => {
     if (!anim || !anim.gift) return;
-    if (!activeGiftAnimationRef.current) {
+    const nowMs = Date.now();
+    const active = activeGiftAnimationRef.current;
+    const comboWindowMs = Math.max(
+      1000,
+      Math.min(15000, Number(anim.gift.comboWindowMs || 4000))
+    );
+
+    // Stack x1, x2, x5... if same sender -> receiver -> gift fires within comboWindowMs
+    if (
+      active &&
+      active.senderId === anim.senderId &&
+      active.receiverId === anim.receiverId &&
+      active.gift?.id === anim.gift.id &&
+      nowMs - activeGiftAnimationUpdatedAtRef.current <= comboWindowMs
+    ) {
+      const stacked: ActiveGiftAnimation = {
+        ...active,
+        combo: Math.max(1, Number(active.combo || 1)) + Math.max(1, Number(anim.combo || 1)),
+        comboPulseKey: (active.comboPulseKey || 0) + 1,
+      };
+      activeGiftAnimationRef.current = stacked;
+      activeGiftAnimationUpdatedAtRef.current = nowMs;
+      setActiveGiftAnimation(stacked);
+      scheduleActiveGiftTimer(stacked);
+      return;
+    }
+
+    if (!active) {
       giftAnimationQueueRef.current.unshift(anim);
       playNextQueuedGiftAnimation();
     } else {
@@ -2899,16 +2988,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           })
         );
 
-        if (hydratedGift && isLuxuryGift(hydratedGift, remoteCombo)) {
+        if (
+          hydratedGift &&
+          (isLuxuryGift(hydratedGift, remoteCombo) || isComboRainGift(hydratedGift, remoteCombo))
+        ) {
           enqueueGiftAnimation({
             id: `gift-anim-remote-${eventId}`,
             gift: hydratedGift,
             senderId: giftEvt.senderId || '',
+            senderUniqueId: giftEvt.senderUniqueId || '',
             senderName: giftEvt.senderName || 'Member',
             senderAvatar: giftEvt.senderAvatar || '',
+            senderFrame: giftEvt.senderFrame || '',
             receiverId: giftEvt.receiverId || '',
+            receiverUniqueId: giftEvt.receiverUniqueId || '',
             receiverName: giftEvt.receiverName || 'Member',
             receiverAvatar: giftEvt.receiverAvatar || '',
+            receiverFrame: giftEvt.receiverFrame || '',
             combo: remoteCombo,
             isFullScreen: true,
             showSenderReceiverName: Boolean(
@@ -3033,18 +3129,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           const isOfficialChatroomDoc =
             currentRoomId === CHATZO_OFFICIAL_ROOM_ID || Boolean(data.isOfficialChatroom);
-          const needsRoomReset = data.roomLevelResetV1 !== true;
-          if (needsRoomReset) {
-            ensureSingleRoomLevelResetV1(currentRoomId, data);
-          }
-          const livePoints = needsRoomReset
-            ? 0
-            : Math.max(0, Math.floor(Number(data.roomPoints ?? data.exp ?? 0) || 0));
+          const livePoints = getSafeRoomPoints(data);
           const liveProgress = calculateRoomLevelProgress(livePoints);
-          const storedLiveLevel = needsRoomReset
-            ? 0
-            : clampRoomLevel(Number(data.level ?? data.roomLevel ?? 0) || 0);
-          const liveLevel = needsRoomReset ? 0 : Math.max(storedLiveLevel, liveProgress.currentLevel);
+          const storedLiveLevel = clampRoomLevel(Number(data.level ?? data.roomLevel ?? 0) || 0);
+          const liveLevel = Math.max(storedLiveLevel, liveProgress.currentLevel);
           const liveExp = livePoints;
           const liveNextLevelExp = liveProgress.nextLevelPoints;
           const liveDailyStats = normalizeRoomDailyStats(data.dailyRoomStats);
@@ -3101,6 +3189,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           if (typeof data.isPickMeActive === 'boolean') {
             setIsPickMeMode(data.isPickMeActive);
+            if (data.isPickMeActive) {
+              const incomingRawRound =
+                data.activePickMeRound && typeof data.activePickMeRound === 'object'
+                  ? (data.activePickMeRound as PickMeRound)
+                  : null;
+              if (incomingRawRound && incomingRawRound.id) {
+                const normalizedRound: PickMeRound = {
+                  ...incomingRawRound,
+                  roomId: incomingRawRound.roomId || currentRoomId,
+                  hostId: incomingRawRound.hostId || data.host?.id || '',
+                  status: incomingRawRound.status || 'active',
+                  startTime: Number(incomingRawRound.startTime) || Date.now(),
+                  selections:
+                    incomingRawRound.selections && typeof incomingRawRound.selections === 'object'
+                      ? incomingRawRound.selections
+                      : {},
+                  matches: Array.isArray(incomingRawRound.matches) ? incomingRawRound.matches : [],
+                  matchedUserIds: Array.isArray(incomingRawRound.matchedUserIds)
+                    ? incomingRawRound.matchedUserIds
+                    : [],
+                };
+                setActivePickMeRound(normalizedRound);
+                const incomingMatch = normalizedRound.activeMatchAnnouncement || null;
+                if (
+                  incomingMatch?.id &&
+                  incomingMatch.id !== lastShownPickMeMatchIdRef.current
+                ) {
+                  lastShownPickMeMatchIdRef.current = incomingMatch.id;
+                  setActiveMatchAnnouncement(incomingMatch);
+                }
+              } else {
+                // Legacy/incomplete activation: auto-bootstrap active round so users can pick immediately
+                setActivePickMeRound((prevRound) =>
+                  prevRound && prevRound.roomId === currentRoomId && prevRound.status === 'active'
+                    ? prevRound
+                    : {
+                        id: `round-${currentRoomId}`,
+                        roomId: currentRoomId,
+                        hostId: data.host?.id || '',
+                        status: 'active',
+                        startTime: Date.now(),
+                        selections: {},
+                        matches: [],
+                        matchedUserIds: [],
+                        activeMatchAnnouncement: null,
+                      }
+                );
+              }
+            } else {
+              setActivePickMeRound(null);
+              setActiveMatchAnnouncement(null);
+              lastShownPickMeMatchIdRef.current = null;
+            }
           }
 
           setActiveRoom((prev) => {
@@ -3150,16 +3291,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
             mergedSeatsSnapshot = nextSeats;
 
+            const monotonicPoints = Math.max(getSafeRoomPoints(prev), liveExp);
+            const monotonicProgress = calculateRoomLevelProgress(monotonicPoints);
+            const monotonicLevel = Math.max(
+              clampRoomLevel(Number(prev.level ?? prev.roomLevel ?? 0) || 0),
+              liveLevel,
+              monotonicProgress.currentLevel
+            );
+
             return {
               ...prev,
               title: String(data.title || data.name || data.roomName || '').trim() || prev.title,
               host: safeHost,
               seats: nextSeats,
-              level: liveLevel,
-              roomLevel: liveLevel,
-              exp: liveExp,
-              roomPoints: liveExp,
-              nextLevelExp: liveNextLevelExp,
+              level: monotonicLevel,
+              roomLevel: monotonicLevel,
+              exp: monotonicPoints,
+              roomPoints: monotonicPoints,
+              nextLevelExp: monotonicProgress.nextLevelPoints,
               roomLevelResetV1: true,
               dailyRoomStats: liveDailyStats,
               seatCapacity: safeCapacity,
@@ -3195,6 +3344,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 typeof data.isPickMeActive === 'boolean'
                   ? data.isPickMeActive
                   : prev.isPickMeActive,
+              activePickMeRound:
+                data.isPickMeActive === false
+                  ? null
+                  : data.activePickMeRound && typeof data.activePickMeRound === 'object'
+                  ? (data.activePickMeRound as PickMeRound)
+                  : prev.activePickMeRound,
               activeFunGame:
                 data.activeFunGame !== undefined ? data.activeFunGame : prev.activeFunGame,
               activeFunGameLabel:
@@ -3728,16 +3883,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activePickMeRound, setActivePickMeRound] = useState<PickMeRound | null>(null);
   const [pendingPickReceived, setPendingPickReceived] = useState<any>(null);
   const [activeMatchAnnouncement, setActiveMatchAnnouncement] = useState<PickMeMatch | null>(null);
+  const lastShownPickMeMatchIdRef = useRef<string | null>(null);
 
-  const [liveGifts, setLiveGifts] = useState<ManagedGift[]>(() => {
-    if (
-      typeof window !== 'undefined' &&
-      window.localStorage.getItem('chatzo_gifts_explicitly_cleared') === '1'
-    ) {
-      return [];
-    }
-    return mockGifts.map((g) => normalizeGiftData(g));
-  });
+  const [liveGifts, setLiveGifts] = useState<ManagedGift[]>([]);
   useEffect(() => {
     liveGiftsRef.current = liveGifts;
   }, [liveGifts]);
@@ -4268,6 +4416,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeVipAnnouncement, setActiveVipAnnouncement] = useState<VipEntranceEvent | null>(null);
   const vipEntranceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Entry Studio FIFO playback queue (non-overlapping voice-room entrances)
+  const studioEntriesRef = useRef<EntryStudioItem[]>([]);
+  const [entryQueue, setEntryQueue] = useState<QueuedEntryPlayback[]>([]);
+  const activeQueuedEntry = entryQueue[0] || null;
+
+  useEffect(() => {
+    const unsub = subscribeToEntries(
+      (items) => {
+        studioEntriesRef.current = items;
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const currentId = activeRoom?.id;
+    if (!currentId) {
+      setEntryQueue([]);
+      return;
+    }
+    setEntryQueue((prev) =>
+      prev.some((item) => item.roomId !== currentId)
+        ? prev.filter((item) => item.roomId === currentId)
+        : prev
+    );
+    claimEligibleEventEntryGrantsForUser(user, currentId).catch(() => {});
+  }, [activeRoom?.id]);
+
+  const advanceEntryQueue = useCallback((queueId?: string) => {
+    setEntryQueue((prev) => {
+      if (!prev.length) return prev;
+      if (queueId && prev[0].queueId !== queueId) return prev;
+      return prev.slice(1);
+    });
+  }, []);
+
   const dismissVipEntrance = () => {
     if (vipEntranceTimerRef.current) {
       clearTimeout(vipEntranceTimerRef.current);
@@ -4280,6 +4465,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const targetUser = enteringUser || user;
     const roomObj = targetRoom || activeRoom;
     if (!targetUser || !roomObj) return;
+
+    // Check Entry Studio active Firestore entries first and enqueue into FIFO queue
+    const matchedStudioEntry = resolveActiveEntryForUser(
+      targetUser,
+      studioEntriesRef.current
+    );
+    if (matchedStudioEntry) {
+      const queueItem: QueuedEntryPlayback = {
+        queueId: `studio-entry-${targetUser.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        roomId: roomObj.id,
+        entry: matchedStudioEntry,
+        user: {
+          id: targetUser.id,
+          uniqueId: targetUser.uniqueId,
+          name: targetUser.name,
+          avatar: targetUser.avatar,
+          vipLevel: targetUser.vipLevel,
+        },
+        enqueuedAtMs: Date.now(),
+      };
+      setEntryQueue((prev) => [...prev, queueItem]);
+      return;
+    }
 
     // Evaluate inventory expiry when entering a room (10-Day Cyber Car Entry / Frame)
     const expiryCheck = evaluateUserInventoryExpiry(targetUser);
@@ -4328,12 +4536,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const matchedBagEntry = validEntryEffect
       ? getBagItemById(validEntryEffect)
-      : getBagItemById('cyber_car_entry');
+      : undefined;
     const resolvedEntryVideoUrl =
       officialEntry?.videoUrl ||
       vaultEntry?.videoUrl ||
       matchedBagEntry?.videoUrl ||
-      '/assets/aistudio/1st-recharge-entry_8sW6y6B1_f251da4e.mp4';
+      '';
+    if (!resolvedEntryVideoUrl) return;
 
     const entryId = `entry-${targetUser.id}-${Date.now()}`;
     const resolvedMaxDurationSec = 15;
@@ -4800,6 +5009,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // If user is already connected to this exact room in minimized mode, expand immediately without reconnecting WebRTC
     if (activeRoom && activeRoom.id === room.id) {
+      void recordRecentRoomVisit(activeRoom, user);
       setIsRoomMinimized(false);
       setCurrentScreenState('room');
       return;
@@ -4861,10 +5071,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : user;
 
     const isOfficialChatroomRoom = isChatzoOfficialChatroom(room);
-    const initialRoomLvl =
-      room.roomLevelResetV1 === false
-        ? 0
-        : clampRoomLevel(Number(room.level ?? 0));
+    const initialRoomLvl = Math.max(
+      clampRoomLevel(Number(room.level ?? room.roomLevel ?? 0)),
+      calculateRoomLevelProgress(getSafeRoomPoints(room)).currentLevel
+    );
     const initialCap = isOfficialChatroomRoom
       ? CHATZO_OFFICIAL_SEAT_COUNT
       : room.isOfficialOffice
@@ -4946,6 +5156,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     explicitlyVacatedRef.current.clear();
     cacheProfileEntry(seatProfileCacheRef.current, safeInitialHost);
     cacheProfileEntry(seatProfileCacheRef.current, user);
+
+    // Upsert this room into the user's last 10 recently visited rooms (no 24h expiry)
+    void recordRecentRoomVisit(safeInitialRoom, user);
 
     const entryNowMs = Date.now();
     const entranceEventId = `entry-${user.id}-${entryNowMs}-${Math.random().toString(36).slice(2, 6)}`;
@@ -5107,13 +5320,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         const isOfficialChatroomDoc =
           isOfficialChatroomRoom || Boolean(data.isOfficialChatroom);
-        const needsDocRoomReset = data.roomLevelResetV1 !== true;
-        if (needsDocRoomReset) {
-          ensureSingleRoomLevelResetV1(safeInitialRoom.id, data);
-        }
-        const docRoomLvl = needsDocRoomReset
-          ? 0
-          : clampRoomLevel(Number(data.level ?? initialRoomLvl));
+        const docRoomLvl = Math.max(
+          clampRoomLevel(Number(data.level ?? data.roomLevel ?? initialRoomLvl)),
+          calculateRoomLevelProgress(getSafeRoomPoints(data)).currentLevel
+        );
         const maxLevelCap = isOfficialChatroomDoc
           ? CHATZO_OFFICIAL_SEAT_COUNT
           : Boolean(data.isOfficialOffice || room.isOfficialOffice)
@@ -5192,22 +5402,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         if (activeRoomIdRef.current !== safeInitialRoom.id) return;
 
-        const docPoints = needsDocRoomReset
-          ? 0
-          : Math.max(0, Math.floor(Number(data.roomPoints ?? data.exp ?? safeInitialRoom.roomPoints ?? safeInitialRoom.exp ?? 0) || 0));
+        const docPoints = Math.max(getSafeRoomPoints(data), getSafeRoomPoints(safeInitialRoom));
         const docProgress = calculateRoomLevelProgress(docPoints);
-        const storedDocLevel = needsDocRoomReset
-          ? 0
-          : clampRoomLevel(
-              Number(
-                data.level ??
-                  data.roomLevel ??
-                  safeInitialRoom.level ??
-                  safeInitialRoom.roomLevel ??
-                  0
-              ) || 0
-            );
-        const computedDocLevel = needsDocRoomReset ? 0 : Math.max(storedDocLevel, docProgress.currentLevel);
+        const storedDocLevel = clampRoomLevel(
+          Number(
+            data.level ??
+              data.roomLevel ??
+              safeInitialRoom.level ??
+              safeInitialRoom.roomLevel ??
+              0
+          ) || 0
+        );
+        const computedDocLevel = Math.max(storedDocLevel, docProgress.currentLevel);
 
         const existingJoinedMembersRaw = Array.isArray(data.joinedMembers)
           ? data.joinedMembers.filter((m: any) => m && m.id && !String(m.id).startsWith('u-'))
@@ -5271,6 +5477,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             typeof data.isPickMeActive === 'boolean'
               ? data.isPickMeActive
               : Boolean(safeInitialRoom.isPickMeActive),
+          activePickMeRound:
+            data.isPickMeActive && data.activePickMeRound && typeof data.activePickMeRound === 'object'
+              ? (data.activePickMeRound as PickMeRound)
+              : null,
           activeFunGame:
             data.activeFunGame !== undefined
               ? data.activeFunGame
@@ -5283,11 +5493,52 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           joinedMembers: mergedJoinedMembers as unknown as User[],
         });
 
-        setIsPickMeMode(
+        const entryPickMeActive =
           typeof data.isPickMeActive === 'boolean'
             ? data.isPickMeActive
-            : Boolean(safeInitialRoom.isPickMeActive)
-        );
+            : Boolean(safeInitialRoom.isPickMeActive);
+        setIsPickMeMode(entryPickMeActive);
+        if (entryPickMeActive) {
+          const entryRawRound =
+            data.activePickMeRound && typeof data.activePickMeRound === 'object'
+              ? (data.activePickMeRound as PickMeRound)
+              : null;
+          if (entryRawRound && entryRawRound.id) {
+            setActivePickMeRound({
+              ...entryRawRound,
+              roomId: entryRawRound.roomId || safeInitialRoom.id,
+              hostId: entryRawRound.hostId || data.host?.id || safeInitialRoom.host?.id || '',
+              status: entryRawRound.status || 'active',
+              startTime: Number(entryRawRound.startTime) || Date.now(),
+              selections:
+                entryRawRound.selections && typeof entryRawRound.selections === 'object'
+                  ? entryRawRound.selections
+                  : {},
+              matches: Array.isArray(entryRawRound.matches) ? entryRawRound.matches : [],
+              matchedUserIds: Array.isArray(entryRawRound.matchedUserIds)
+                ? entryRawRound.matchedUserIds
+                : [],
+            });
+            lastShownPickMeMatchIdRef.current = entryRawRound.activeMatchAnnouncement?.id || null;
+          } else {
+            setActivePickMeRound({
+              id: `round-${safeInitialRoom.id}`,
+              roomId: safeInitialRoom.id,
+              hostId: data.host?.id || safeInitialRoom.host?.id || '',
+              status: 'active',
+              startTime: Date.now(),
+              selections: {},
+              matches: [],
+              matchedUserIds: [],
+              activeMatchAnnouncement: null,
+            });
+            lastShownPickMeMatchIdRef.current = null;
+          }
+        } else {
+          setActivePickMeRound(null);
+          setActiveMatchAnnouncement(null);
+          lastShownPickMeMatchIdRef.current = null;
+        }
 
         setRoomFollowers((prevFollowers) => ({
           ...prevFollowers,
@@ -5406,9 +5657,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           joinedMembers: user?.id && !user.id.startsWith('u-') ? [compactSelfMember] : [],
           level: initialRoomLvl,
           roomLevel: initialRoomLvl,
-          exp: room.roomPoints ?? room.exp ?? 0,
-          roomPoints: room.roomPoints ?? room.exp ?? 0,
-          nextLevelExp: calculateRoomLevelProgress(room.roomPoints ?? room.exp ?? 0).nextLevelPoints,
+          exp: getSafeRoomPoints(room),
+          roomPoints: getSafeRoomPoints(room),
+          nextLevelExp: calculateRoomLevelProgress(getSafeRoomPoints(room)).nextLevelPoints,
           roomLevelResetV1: true,
           dailyRoomStats: normalizeRoomDailyStats(room.dailyRoomStats),
           seatCapacity: initialCap,
@@ -6928,9 +7179,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const execRes = await runExclusiveWalletAction(
           `remote:${giftActionKey}:${giftTxId}`,
           async () => {
-            if (!isFromBag && coinCost > 0) {
-              await recordVipSpendInFirestore(coinCost, undefined, false);
-            }
             const distRes = await executeAtomicGiftDistribution({
               giftTxId,
               roomId: activeRoom?.id || '',
@@ -6967,6 +7215,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 svgaUrl: (gift as any).svgaUrl || '',
                 thumbnailUrl: (gift as any).thumbnailUrl || '',
                 imageUrl: (gift as any).imageUrl || '',
+                iconUrl: (gift as any).iconUrl || '',
+                showOnGiftWall: (gift as any).showOnGiftWall !== false,
+                price: Number((gift as any).price ?? (gift as any).diamondPrice ?? (gift as any).coinPrice ?? 0),
                 cpOnly: Boolean(gift.cpOnly),
               },
               combo,
@@ -6975,6 +7226,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               diamondSpend,
               todayKey,
               isGiftWallEligible: giftEligibleForWall,
+              includeVipContributionStats: !isFromBag && coinCost > 0,
               fromBag: isFromBag,
               bagItemId,
               mergeGiftWallFn: mergeGiftWallEntry,
@@ -7027,6 +7279,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       })
         .then((res) => {
           if (!res) return;
+          setActiveRoom((prev) =>
+            prev && prev.id === targetGiftRoomId
+              ? {
+                  ...prev,
+                  roomPoints: Math.max(getSafeRoomPoints(prev), res.roomPoints),
+                  exp: Math.max(getSafeRoomPoints(prev), res.roomPoints),
+                  level: Math.max(Number(prev.level || 0), res.roomLevel),
+                  roomLevel: Math.max(Number(prev.roomLevel || 0), res.roomLevel),
+                  nextLevelExp: calculateRoomLevelProgress(Math.max(getSafeRoomPoints(prev), res.roomPoints)).nextLevelPoints,
+                  dailyRoomStats: res.dailyRoomStats,
+                }
+              : prev
+          );
           if (res.leveledUp) {
             const tierName = getRoomLevelConfig(res.roomLevel).name;
             if (res.seatsUnlocked) {
@@ -7212,7 +7477,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         gift: {
           id: gift.id,
           name: gift.name,
-          icon: gift.icon || '🎁',
+          icon: gift.icon || '',
+          iconUrl: (gift as any).iconUrl || '',
+          animUrl: (gift as any).animUrl || gift.animationUrl || '',
+          mediaType: (gift as any).mediaType || '',
           category: (gift as any).category || '',
           thumbnailUrl: (gift as any).thumbnailUrl || '',
           imageUrl: (gift as any).imageUrl || '',
@@ -7223,6 +7491,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           pagUrl: (gift as any).pagUrl || '',
           jsonUrl: (gift as any).jsonUrl || '',
           movUrl: (gift as any).movUrl || '',
+          gifUrl: (gift as any).gifUrl || '',
+          webpUrl: (gift as any).webpUrl || '',
           audioUrl: (gift as any).audioUrl || '',
           soundUrl: (gift as any).soundUrl || '',
           soundEnabled: (gift as any).soundEnabled !== false,
@@ -7231,6 +7501,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           soundEffect: (gift as any).soundEffect || '',
           coinPrice: gift.coinPrice || 100,
           diamondPrice: (gift as any).diamondPrice || 0,
+          diamonds: Number(
+            (gift as any).diamonds ??
+              (gift as any).diamondPrice ??
+              ((gift as any).mediaType ? gift.price : 0) ??
+              0
+          ),
+          price: Number(gift.price || 0),
+          bannerStyle: gift.bannerStyle || 'royal_gold',
+          comboWindowMs: Number(gift.comboWindowMs || 4000),
+          durationMs: Number((gift as any).durationMs || 0),
+          ...(typeof (gift as any).fadeEnabled === 'boolean' ? { fadeEnabled: (gift as any).fadeEnabled } : {}),
+          ...(typeof (gift as any).fadeTop === 'number' ? { fadeTop: (gift as any).fadeTop } : {}),
+          ...(typeof (gift as any).fadeBottom === 'number' ? { fadeBottom: (gift as any).fadeBottom } : {}),
+          ...(typeof (gift as any).fadeLeft === 'number' ? { fadeLeft: (gift as any).fadeLeft } : {}),
+          ...(typeof (gift as any).fadeRight === 'number' ? { fadeRight: (gift as any).fadeRight } : {}),
+          ...(typeof (gift as any).removeBlackBg === 'boolean'
+            ? { removeBlackBg: (gift as any).removeBlackBg }
+            : {}),
+          ...(typeof (gift as any).lumaThreshold === 'number'
+            ? { lumaThreshold: (gift as any).lumaThreshold }
+            : {}),
+          ...(typeof (gift as any).lumaSoftness === 'number'
+            ? { lumaSoftness: (gift as any).lumaSoftness }
+            : {}),
+          ...(typeof (gift as any).showInGlobalChatroom === 'boolean'
+            ? { showInGlobalChatroom: (gift as any).showInGlobalChatroom }
+            : {}),
           duration: gift.duration || 4.8,
           animationDuration: Number((gift as any).animationDuration || 0),
           durationMode: (gift as any).durationMode || 'auto',
@@ -7418,17 +7715,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }).catch(() => {});
     }
 
-    if (isLuxuryGift(gift, combo)) {
+    if (isLuxuryGift(gift, combo) || isComboRainGift(gift, combo)) {
       const animId = `gift-anim-${flightPayload.id}`;
       enqueueGiftAnimation({
         id: animId,
-        gift,
+        gift: {
+          ...gift,
+          iconUrl: (gift as any).iconUrl || '',
+          animUrl: (gift as any).animUrl || gift.animationUrl || '',
+          mediaType: (gift as any).mediaType,
+          name: gift.name,
+          diamonds: Number(
+            (gift as any).diamonds ??
+              gift.diamondPrice ??
+              ((gift as any).mediaType ? gift.price : 0) ??
+              0
+          ),
+        },
         senderId: user.id,
+        senderUniqueId: user.uniqueId || '',
         senderName: user.name,
         senderAvatar: user.avatar,
+        senderFrame: user.avatarFrame || (user as any).activeAvatarFrame || '',
         receiverId: resolvedReceiverUid,
+        receiverUniqueId: seatMatch?.uniqueId || '',
         receiverName,
         receiverAvatar,
+        receiverFrame: seatMatch?.avatarFrame || (seatMatch as any)?.activeAvatarFrame || '',
         combo,
         isFullScreen: Boolean(gift.fullScreenEffect || isLuxuryGift(gift, combo)),
         showSenderReceiverName: Boolean(
@@ -7450,6 +7763,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
         coinCost
       );
+    }
+
+    // Publish lightweight globalGiftFeed record for cross-room Global Chatroom Flying Gift Ticker
+    const wantsGlobalFeed =
+      gift.broadcastScope === 'global_and_room' || gift.broadcastScope === 'global';
+    if (wantsGlobalFeed) {
+      const nowFeedTs = Date.now();
+      const feedIconRaw = String(
+        (gift as any).iconUrl || (gift as any).thumbnailUrl || (gift as any).imageUrl || ''
+      ).trim();
+      publishGlobalGiftFeedEvent({
+        giftId: gift.id,
+        giftName: gift.name,
+        iconUrl: feedIconRaw.startsWith('https://') ? feedIconRaw : '',
+        price: Number((gift as any).price ?? gift.diamondPrice ?? gift.coinPrice ?? 0),
+        senderId: user.id,
+        senderName: user.name || 'Member',
+        senderAvatar: user.avatar || '',
+        receiverId: resolvedReceiverUid,
+        receiverName,
+        receiverAvatar: receiverAvatar || '',
+        roomId: activeRoom?.id || '',
+        roomName: activeRoom?.title || 'Chatzo Live',
+        comboCount: Math.max(1, Number(combo || 1)),
+        bannerStyle: gift.bannerStyle || 'royal_gold',
+      }).catch(() => {});
+      void nowFeedTs;
     }
 
     // Broadcast Top Gifting Global Notification across ALL OTHER chatrooms only when not explicitly scoped to room_only
@@ -7666,6 +8006,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         recordRoomChestOpened(roomId, newlyOpenedResults.length)
           .then((res) => {
             if (!res) return;
+            setActiveRoom((prev) =>
+              prev && prev.id === roomId
+                ? {
+                    ...prev,
+                    roomPoints: Math.max(getSafeRoomPoints(prev), res.roomPoints),
+                    exp: Math.max(getSafeRoomPoints(prev), res.roomPoints),
+                    level: Math.max(Number(prev.level || 0), res.roomLevel),
+                    roomLevel: Math.max(Number(prev.roomLevel || 0), res.roomLevel),
+                    nextLevelExp: calculateRoomLevelProgress(Math.max(getSafeRoomPoints(prev), res.roomPoints)).nextLevelPoints,
+                    dailyRoomStats: res.dailyRoomStats,
+                  }
+                : prev
+            );
             if (res.newlyCompletedTasks.length > 0 && res.pointsAdded > 0) {
               showToast(
                 `✅ Chest Task Completed! +${res.pointsAdded.toLocaleString('en-IN')} Room XP added!`,
@@ -9616,149 +9969,331 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const claimRoomTask = () => {};
   const updateRoomTaskProgress = () => {};
 
-  const syncPickMeModeToFirestore = (nextMode: boolean) => {
+  const buildCompactPickMeUser = (u: Partial<User>, fallbackId: string, fallbackName: string, fallbackAvatar: string, fallbackGender?: 'male' | 'female' | 'other'): User => {
+    const safeAvatar =
+      typeof (u.avatar || fallbackAvatar) === 'string' && String(u.avatar || fallbackAvatar).length <= 2048
+        ? String(u.avatar || fallbackAvatar)
+        : '';
+    return {
+      id: String(u.id || fallbackId),
+      uniqueId: String(u.uniqueId || u.id || fallbackId),
+      name: String(u.name || fallbackName || 'Chatzo User').slice(0, 60),
+      avatar: safeAvatar,
+      gender: (u.gender || fallbackGender || 'other') as 'male' | 'female' | 'other',
+      diamonds: 0,
+      coins: 0,
+      level: Number(u.level || u.chatzoLevel || 1),
+      chatzoLevel: Number(u.chatzoLevel || u.level || 1),
+      vipTier: u.vipTier || 'none',
+      vipLevel: Number(u.vipLevel || 0),
+      avatarFrame: u.avatarFrame || 'none',
+      equippedBadge: u.equippedBadge || 'none',
+    } as User;
+  };
+
+  const syncPickMeModeToFirestore = (nextMode: boolean, nextRound?: PickMeRound | null) => {
     setIsPickMeMode(nextMode);
+    if (nextRound !== undefined) {
+      setActivePickMeRound(nextRound);
+    }
     const targetRoomId = activeRoomIdRef.current || activeRoom?.id;
     if (!targetRoomId) return;
     const nowMs = Date.now();
+    const safeRoundPayload =
+      nextRound === undefined
+        ? undefined
+        : nextRound
+        ? sanitizeFirestoreObject(nextRound)
+        : null;
     setActiveRoom((prev) =>
       prev && prev.id === targetRoomId
-        ? { ...prev, isPickMeActive: nextMode, lastActivityAtMs: nowMs }
+        ? {
+            ...prev,
+            isPickMeActive: nextMode,
+            ...(nextRound !== undefined ? { activePickMeRound: nextRound } : {}),
+            lastActivityAtMs: nowMs,
+          }
         : prev
     );
     setRooms((prev) =>
       prev.map((r) =>
         r.id === targetRoomId
-          ? { ...r, isPickMeActive: nextMode, lastActivityAtMs: nowMs }
+          ? {
+              ...r,
+              isPickMeActive: nextMode,
+              ...(nextRound !== undefined ? { activePickMeRound: nextRound } : {}),
+              lastActivityAtMs: nowMs,
+            }
           : r
       )
     );
-    setDoc(
-      doc(db, 'rooms', targetRoomId),
-      {
-        isPickMeActive: nextMode,
-        lastActivityAtMs: nowMs,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true }
-    ).catch(console.warn);
+    const firestorePayload: Record<string, any> = {
+      isPickMeActive: nextMode,
+      lastActivityAtMs: nowMs,
+      updatedAt: serverTimestamp(),
+    };
+    if (safeRoundPayload !== undefined) {
+      firestorePayload.activePickMeRound = safeRoundPayload;
+    }
+    setDoc(doc(db, 'rooms', targetRoomId), firestorePayload, { merge: true }).catch(console.warn);
   };
-  const togglePickMeMode = () => syncPickMeModeToFirestore(!isPickMeMode);
-  const setPickMeMode = (m: boolean) => syncPickMeModeToFirestore(m);
-  const updatePickMeSettings = () => {};
-  const acceptPickMe = () => {};
-  const rejectPickMe = () => {};
 
   const startPickMeRound = () => {
-    syncPickMeModeToFirestore(true);
-    setActivePickMeRound({
+    const targetRoomId = activeRoomIdRef.current || activeRoom?.id || 'room-default';
+    const freshRound: PickMeRound = {
       id: `round-${Date.now()}`,
-      roomId: activeRoom?.id || 'room-default',
+      roomId: targetRoomId,
       hostId: activeRoom?.host?.id || user.id,
       status: 'active',
       startTime: Date.now(),
       selections: {},
       matches: [],
       matchedUserIds: [],
-    });
+      activeMatchAnnouncement: null,
+    };
+    lastShownPickMeMatchIdRef.current = null;
+    setActiveMatchAnnouncement(null);
+    syncPickMeModeToFirestore(true, freshRound);
     soundEngine.playSuccess();
     sendRoomMessage('💘 [PickMe] Couple PickMe round has started! Choose your opposite-gender partner now! ✨');
     showToast('💘 PickMe Round Started! Choose your opposite-gender partner.', 'success');
   };
 
-  const sendPickMeSelection = (targetUser: User) => {
-    if (!activePickMeRound || activePickMeRound.status !== 'active') {
+  const togglePickMeMode = () => {
+    if (!isPickMeMode) {
+      startPickMeRound();
+    } else {
+      endPickMeRound();
+    }
+  };
+  const setPickMeMode = (m: boolean) => {
+    if (m) {
+      if (activePickMeRound && activePickMeRound.status === 'active') {
+        syncPickMeModeToFirestore(true, activePickMeRound);
+      } else {
+        startPickMeRound();
+      }
+    } else {
+      syncPickMeModeToFirestore(false, null);
+      setActiveMatchAnnouncement(null);
+      lastShownPickMeMatchIdRef.current = null;
+    }
+  };
+  const updatePickMeSettings = () => {};
+  const acceptPickMe = () => {};
+  const rejectPickMe = () => {};
+
+  const sendPickMeSelection = (targetUser: User, note?: string) => {
+    const targetRoomId = activeRoomIdRef.current || activeRoom?.id;
+    const isRoundEnabled = Boolean(
+      isPickMeMode ||
+        activeRoom?.isPickMeActive ||
+        activePickMeRound?.status === 'active' ||
+        activeRoom?.activePickMeRound?.status === 'active'
+    );
+    if (!isRoundEnabled) {
       showToast('PickMe round is not currently active!', 'error');
       return;
     }
+    const nowMs = Date.now();
+    const safeUserAvatar =
+      typeof user.avatar === 'string' && user.avatar.length <= 2048 ? user.avatar : '';
     const selectionObj: PickMeSelection = {
       userId: user.id,
-      userName: user.name,
-      userAvatar: user.avatar,
-      userGender: user.gender,
+      userName: (user.name || 'Chatzo User').slice(0, 60),
+      userAvatar: safeUserAvatar,
+      userGender: user.gender || 'other',
       targetUserId: targetUser.id,
-      targetUserName: targetUser.name,
-      timestamp: Date.now(),
+      targetUserName: (targetUser.name || 'Chatzo User').slice(0, 60),
+      ...(note ? { note: String(note).slice(0, 50) } : {}),
+      timestamp: nowMs,
     };
-    const nextSelections = {
-      ...(activePickMeRound.selections || {}),
-      [user.id]: selectionObj,
+
+    const baseRound: PickMeRound =
+      activePickMeRound && activePickMeRound.status === 'active'
+        ? activePickMeRound
+        : {
+            id: activeRoom?.activePickMeRound?.id || `round-${targetRoomId || nowMs}`,
+            roomId: targetRoomId || 'room-default',
+            hostId: activeRoom?.host?.id || user.id,
+            status: 'active',
+            startTime: activeRoom?.activePickMeRound?.startTime || nowMs,
+            selections: activeRoom?.activePickMeRound?.selections || {},
+            matches: activeRoom?.activePickMeRound?.matches || [],
+            matchedUserIds: activeRoom?.activePickMeRound?.matchedUserIds || [],
+            activeMatchAnnouncement: activeRoom?.activePickMeRound?.activeMatchAnnouncement || null,
+          };
+
+    const optimisticRound: PickMeRound = {
+      ...baseRound,
+      status: 'active',
+      selections: {
+        ...(baseRound.selections || {}),
+        [user.id]: selectionObj,
+      },
     };
-    setActivePickMeRound((prev) => (prev ? { ...prev, selections: nextSelections } : null));
+
+    setIsPickMeMode(true);
+    setActivePickMeRound(optimisticRound);
     soundEngine.playClick();
     showToast(`💘 Pick sent to ${targetUser.name}!`, 'success');
+
+    if (targetRoomId) {
+      const roomRef = doc(db, 'rooms', targetRoomId);
+      runTransaction(db, async (tx) => {
+        const snap = await tx.get(roomRef);
+        const data = snap.exists() ? (snap.data() as any) : {};
+        if (data.isPickMeActive === false && data.activePickMeRound?.status !== 'active') {
+          return;
+        }
+        const rawRound =
+          data.activePickMeRound && typeof data.activePickMeRound === 'object'
+            ? (data.activePickMeRound as PickMeRound)
+            : null;
+        const nextRound: PickMeRound = {
+          id: rawRound?.id || baseRound.id,
+          roomId: targetRoomId,
+          hostId: rawRound?.hostId || data.host?.id || activeRoom?.host?.id || user.id,
+          status: 'active',
+          startTime: Number(rawRound?.startTime) || baseRound.startTime || nowMs,
+          selections: {
+            ...(rawRound?.selections && typeof rawRound.selections === 'object'
+              ? rawRound.selections
+              : {}),
+            [user.id]: selectionObj,
+          },
+          matches: Array.isArray(rawRound?.matches) ? rawRound.matches : [],
+          matchedUserIds: Array.isArray(rawRound?.matchedUserIds) ? rawRound.matchedUserIds : [],
+          activeMatchAnnouncement: rawRound?.activeMatchAnnouncement || null,
+        };
+        tx.set(
+          roomRef,
+          {
+            isPickMeActive: true,
+            activePickMeRound: sanitizeFirestoreObject(nextRound),
+            lastActivityAtMs: nowMs,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }).catch((err) => {
+        console.warn('[PickMe] Failed to sync pick selection:', err);
+      });
+    }
   };
 
-  const cancelPickMeSelection = (targetUserId: string) => {
-    if (!activePickMeRound || activePickMeRound.status !== 'active') return;
+  const cancelPickMeSelection = (_targetUserId: string) => {
+    const targetRoomId = activeRoomIdRef.current || activeRoom?.id;
+    const isRoundEnabled = Boolean(
+      isPickMeMode ||
+        activeRoom?.isPickMeActive ||
+        activePickMeRound?.status === 'active'
+    );
+    if (!isRoundEnabled) return;
     const currentUserId = user.id;
-    const nextSelections = { ...(activePickMeRound.selections || {}) };
+    const nextSelections = { ...(activePickMeRound?.selections || {}) };
     delete nextSelections[currentUserId];
     setActivePickMeRound((prev) => (prev ? { ...prev, selections: nextSelections } : null));
     soundEngine.playClick();
     showToast('Pick cancelled for this round.', 'info');
+
+    if (targetRoomId) {
+      const roomRef = doc(db, 'rooms', targetRoomId);
+      runTransaction(db, async (tx) => {
+        const snap = await tx.get(roomRef);
+        if (!snap.exists()) return;
+        const data = snap.data() as any;
+        const rawRound =
+          data.activePickMeRound && typeof data.activePickMeRound === 'object'
+            ? (data.activePickMeRound as PickMeRound)
+            : null;
+        if (!rawRound) return;
+        const updatedSelections = { ...(rawRound.selections || {}) };
+        delete updatedSelections[currentUserId];
+        tx.set(
+          roomRef,
+          {
+            activePickMeRound: sanitizeFirestoreObject({
+              ...rawRound,
+              selections: updatedSelections,
+            }),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }).catch((err) => {
+        console.warn('[PickMe] Failed to cancel pick selection:', err);
+      });
+    }
   };
 
   const announcePickMe = (simulatedTier?: PickMeHeartTier) => {
+    const targetRoomId = activeRoomIdRef.current || activeRoom?.id;
     const seated = (activeRoom?.seats || [])
       .map((s) => s.user)
       .filter((u): u is User => u !== null && u !== undefined);
 
-    const selections = activePickMeRound?.selections || {};
-    const matchesList: any[] = [];
+    const selections =
+      activePickMeRound?.selections || activeRoom?.activePickMeRound?.selections || {};
+    const matchesList: PickMeMatch[] = [];
     const matchedIds: string[] = [];
 
     for (const [u1Id, sel1] of Object.entries(selections)) {
       const u2Id = sel1.targetUserId;
       const sel2 = selections[u2Id];
       if (sel2 && sel2.targetUserId === u1Id && !matchedIds.includes(u1Id) && !matchedIds.includes(u2Id)) {
-        const u1 = seated.find((u) => u.id === u1Id) || user;
-        const u2 = seated.find((u) => u.id === u2Id) || user;
-        if (u1 && u2) {
-          const giftVal = simulatedTier === 'luxury_pink' ? 35000 : simulatedTier === 'purple' ? 12000 : 3500;
-          const tier = giftVal >= 25000 ? 'purple' : giftVal >= 5000 ? 'premium_blue' : 'blue';
-          matchesList.push({
-            id: `match-${Date.now()}-${Math.random()}`,
-            user1: u1,
-            user2: u2,
-            giftValue: giftVal,
-            tier,
-            timestamp: Date.now(),
-          });
-          matchedIds.push(u1.id, u2.id);
-        }
+        const found1 = seated.find((u) => u.id === u1Id) || {};
+        const found2 = seated.find((u) => u.id === u2Id) || {};
+        const u1 = buildCompactPickMeUser(found1, u1Id, sel1.userName, sel1.userAvatar, sel1.userGender);
+        const u2 = buildCompactPickMeUser(found2, u2Id, sel2.userName, sel2.userAvatar, sel2.userGender);
+        const giftVal = simulatedTier === 'luxury_pink' ? 35000 : simulatedTier === 'purple' ? 12000 : 3500;
+        const tier: PickMeHeartTier =
+          simulatedTier || (giftVal >= 25000 ? 'purple' : giftVal >= 5000 ? 'premium_blue' : 'blue');
+        matchesList.push({
+          id: `match-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          user1: u1,
+          user2: u2,
+          giftValue: giftVal,
+          tier,
+          timestamp: Date.now(),
+        });
+        matchedIds.push(u1.id, u2.id);
       }
     }
 
-
-
     const firstMatch = matchesList[0] || null;
     if (firstMatch) {
+      lastShownPickMeMatchIdRef.current = firstMatch.id;
       setActiveMatchAnnouncement(firstMatch);
     }
 
-    setActivePickMeRound((prev) =>
-      prev
-        ? {
-            ...prev,
-            status: 'announcing',
-            matches: matchesList,
-            matchedUserIds: matchedIds,
-          }
-        : null
-    );
+    const updatedRound: PickMeRound = {
+      id: activePickMeRound?.id || `round-${targetRoomId || Date.now()}`,
+      roomId: targetRoomId || 'room-default',
+      hostId: activePickMeRound?.hostId || activeRoom?.host?.id || user.id,
+      status: 'announcing',
+      startTime: activePickMeRound?.startTime || Date.now(),
+      selections,
+      matches: matchesList,
+      matchedUserIds: matchedIds,
+      activeMatchAnnouncement: firstMatch,
+    };
+
+    syncPickMeModeToFirestore(true, updatedRound);
 
     soundEngine.playGiftFanfare();
     if (firstMatch) {
       sendRoomMessage(`🎉💘 [PickMe Announcement] Mutual Match! ${firstMatch.user1.name} & ${firstMatch.user2.name} matched with ${firstMatch.giftValue.toLocaleString()} diamond energy! 💖✨`);
+      showToast('💘 PickMe Mutual Matches Announced!', 'success');
+    } else {
+      showToast('No mutual matches found yet — wait for users to pick each other!', 'info');
     }
-    showToast('💘 PickMe Mutual Matches Announced!', 'success');
   };
 
   const endPickMeRound = () => {
-    syncPickMeModeToFirestore(false);
-    setActivePickMeRound(null);
+    lastShownPickMeMatchIdRef.current = null;
     setActiveMatchAnnouncement(null);
+    syncPickMeModeToFirestore(false, null);
     soundEngine.playClick();
     showToast('PickMe round ended and closed.', 'info');
   };
@@ -11151,11 +11686,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (roomData) {
         const d = roomData;
-        const needsJoinRoomReset = d.roomLevelResetV1 !== true;
-        if (needsJoinRoomReset) {
-          ensureSingleRoomLevelResetV1(foundRoomId, d);
-        }
-        const roomLevel = needsJoinRoomReset ? 0 : clampRoomLevel(Number(d.level ?? 0));
+        const joinPoints = getSafeRoomPoints(d);
+        const joinProgress = calculateRoomLevelProgress(joinPoints);
+        const roomLevel = Math.max(
+          clampRoomLevel(Number(d.level ?? d.roomLevel ?? 0)),
+          joinProgress.currentLevel
+        );
         const seatCount = Number(d.seatCapacity || d.seatsCount) || getSeatCapacityForRoomLevel(roomLevel);
         const resolvedHost =
           d.host && d.host.id ? ({ ...targetUser, ...d.host } as User) : targetUser;
@@ -11170,11 +11706,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           onlineCount: Math.max(0, Number(d.onlineCount ?? d.listenerCount ?? 0)),
           level: roomLevel,
           roomLevel,
-          exp: needsJoinRoomReset ? 0 : Math.max(0, Math.floor(Number(d.roomPoints ?? d.exp ?? 0) || 0)),
-          roomPoints: needsJoinRoomReset ? 0 : Math.max(0, Math.floor(Number(d.roomPoints ?? d.exp ?? 0) || 0)),
-          nextLevelExp: calculateRoomLevelProgress(
-            needsJoinRoomReset ? 0 : Math.max(0, Math.floor(Number(d.roomPoints ?? d.exp ?? 0) || 0))
-          ).nextLevelPoints,
+          exp: joinPoints,
+          roomPoints: joinPoints,
+          nextLevelExp: joinProgress.nextLevelPoints,
           roomLevelResetV1: true,
           dailyRoomStats: normalizeRoomDailyStats(d.dailyRoomStats),
           seatCapacity: seatCount,
@@ -11380,12 +11914,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     } catch {}
 
-    const isMigratedExistingRoom = existingRoomData?.roomLevelResetV1 === true;
-    const preservedExp = isMigratedExistingRoom
-      ? Math.max(0, Math.floor(Number(existingRoomData?.roomPoints ?? existingRoomData?.exp ?? 0) || 0))
-      : 0;
+    const preservedExp = getSafeRoomPoints(existingRoomData);
     const preservedProgress = calculateRoomLevelProgress(preservedExp);
-    const preservedRoomLevel = isMigratedExistingRoom ? preservedProgress.currentLevel : 0;
+    const preservedRoomLevel = Math.max(
+      clampRoomLevel(Number(existingRoomData?.level ?? existingRoomData?.roomLevel ?? 0) || 0),
+      preservedProgress.currentLevel
+    );
     const preservedNextLevelExp = preservedProgress.nextLevelPoints;
     const preservedIsOfficialOffice = Boolean(existingRoomData?.isOfficialOffice);
     const preservedIsPinnedTop = Boolean(existingRoomData?.isPinnedTop);
@@ -11446,9 +11980,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       theme: resolvedThemeName,
       onlineCount: Math.max(1, Number(existingRoomData?.onlineCount) || 1),
       level: preservedRoomLevel,
+      roomLevel: preservedRoomLevel,
       exp: preservedExp,
+      roomPoints: preservedExp,
       nextLevelExp: preservedNextLevelExp,
       roomLevelResetV1: true,
+      ...(existingRoomData?.dailyRoomStats ? { dailyRoomStats: existingRoomData.dailyRoomStats } : {}),
       seatCapacity: preservedSeatCapacity,
       notice: cleanNotice,
       description: cleanNotice,
@@ -12753,9 +13290,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resetRoomChestCycle,
         activeVipEntrance,
         activeVipAnnouncement,
+        activeQueuedEntry,
         triggerVipEntrance,
         dismissVipEntrance,
         dismissVipAnnouncement,
+        advanceEntryQueue,
         createGift,
         addMultipleGifts,
         restorePresetGifts,

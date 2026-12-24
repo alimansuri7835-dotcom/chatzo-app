@@ -20,6 +20,7 @@ import { soundEngine } from '../../utils/soundEffects';
 import {
   ROOM_LEVELS,
   calculateRoomLevelProgress,
+  getSafeRoomPoints,
   RoomDailyTaskId,
 } from '../../config/roomLevels';
 import { evaluateRoomDailyTasks } from '../../services/roomLevelService';
@@ -70,10 +71,7 @@ export const RoomTasksModal: React.FC<RoomTasksModalProps> = ({
 
   if (!isOpen || !activeRoom) return null;
 
-  const roomPoints = Math.max(
-    0,
-    Math.floor(Number(activeRoom.roomPoints ?? activeRoom.exp ?? 0) || 0)
-  );
+  const roomPoints = getSafeRoomPoints(activeRoom);
   const levelProgress = calculateRoomLevelProgress(roomPoints);
   const currentLevel = levelProgress.currentLevel;
   const effectiveSeatCap = activeRoom.isOfficialChatroom
@@ -517,16 +515,16 @@ export const RoomTasksModal: React.FC<RoomTasksModalProps> = ({
                 })}
               </div>
 
-              {/* Task-Only Room XP Rule Notice */}
+              {/* Cumulative Room XP Rule Notice */}
               <div className="rounded-lg px-2 py-1.5 bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-50 border border-amber-300/80 flex items-center justify-between gap-1 text-[10px]">
                 <div className="flex items-center space-x-1.5 min-w-0">
                   <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   <span className="font-extrabold text-amber-950 truncate">
-                    Task-Only Room XP
+                    Cumulative Room XP
                   </span>
                 </div>
                 <span className="font-black text-amber-800 shrink-0">
-                  XP &amp; Level grow on Daily Tasks
+                  Never resets • Carries to next day
                 </span>
               </div>
             </div>

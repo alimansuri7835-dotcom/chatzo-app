@@ -5,6 +5,7 @@ import { BAG_CATEGORIES, INITIAL_BAG_ITEMS } from '../../data/bagItems';
 import { BagCategory, BagItem, CinematicArrivalAnimationId } from '../../types';
 import { AvatarWithFrame } from '../common/AvatarWithFrame';
 import { getAllVaultFrames, getAllVaultEntries } from '../../config/adminFrameVault';
+import { claimEligibleEventEntryGrantsForUser } from '../../services/entryStudioService';
 import {
   findUserBackpackItem,
   getRemainingDaysLabel,
@@ -43,6 +44,10 @@ export const FloBagScreen: React.FC<FloBagScreenProps> = ({ onClose, isModal = f
   const [activeCategory, setActiveCategory] = useState<BagCategory>('avatar-frame');
   const [testMicActive, setTestMicActive] = useState(false);
   const [previewEntranceItem, setPreviewEntranceItem] = useState<BagItem | null>(null);
+
+  useEffect(() => {
+    claimEligibleEventEntryGrantsForUser(user).catch(() => {});
+  }, [user?.id, user?.vipLevel]);
   const [previewCoupleItem, setPreviewCoupleItem] = useState<BagItem | null>(null);
   const [, setBagVersion] = useState(0);
 

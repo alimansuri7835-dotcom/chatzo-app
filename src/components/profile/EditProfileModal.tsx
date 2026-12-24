@@ -16,8 +16,10 @@ import {
   Upload,
   Globe,
   Image as ImageIcon,
+  Crop,
 } from 'lucide-react';
 import { DEFAULT_AVATAR_DATA_URI, PRESET_AVATAR_DATA_URIS } from '../../utils/freshPlaceholders';
+import { AvatarCropModal } from './AvatarCropModal';
 
 const INDIAN_STATES = [
   'Gujarat',
@@ -117,6 +119,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
   const [showAvatarPresets, setShowAvatarPresets] = useState(false);
   const [customAvatarUrl, setCustomAvatarUrl] = useState('');
   const [showCustomUrlInput, setShowCustomUrlInput] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+  const [rawSelectedAvatar, setRawSelectedAvatar] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -135,6 +139,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
       setTags(user.tags && user.tags.length > 0 ? user.tags : [user.tag || 'Music']);
       setShowAvatarPresets(false);
       setShowCustomUrlInput(false);
+      setCropImageSrc(null);
+      setRawSelectedAvatar(null);
     }
   }, [isOpen, user]);
 
@@ -144,8 +150,9 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Image size should be less than 5MB', 'error');
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Image size should be less than 10MB', 'error');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -153,46 +160,23 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
     reader.onload = (event) => {
       const result = event.target?.result as string;
       if (!result) return;
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxDim = 256;
-          let w = img.width || maxDim;
-          let h = img.height || maxDim;
-          if (w > maxDim || h > maxDim) {
-            if (w >= h) {
-              h = Math.max(1, Math.round((h * maxDim) / w));
-              w = maxDim;
-            } else {
-              w = Math.max(1, Math.round((w * maxDim) / h));
-              h = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, w, h);
-            setAvatar(canvas.toDataURL('image/jpeg', 0.8));
-          } else {
-            setAvatar(result);
-          }
-        } catch {
-          setAvatar(result);
-        }
-        soundEngine.playSuccess();
-        showToast('Photo uploaded! Tap Save to keep changes.', 'success');
-      };
-      img.onerror = () => {
-        setAvatar(result);
-        soundEngine.playSuccess();
-        showToast('Photo uploaded! Tap Save to keep changes.', 'success');
-      };
-      img.src = result;
+      // Open zoom/crop modal so user can zoom in, zoom out & frame DP before setting it
+      setCropImageSrc(result);
+    };
+    reader.onerror = () => {
+      showToast('Could not read selected image', 'error');
     };
     reader.readAsDataURL(file);
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleCropConfirm = (croppedDataUrl: string) => {
+    if (cropImageSrc) {
+      setRawSelectedAvatar(cropImageSrc);
+    }
+    setAvatar(croppedDataUrl);
+    setCropImageSrc(null);
+    showToast('Photo adjusted! Tap Save to keep changes.', 'success');
   };
 
   const handleAddTag = (tagToAdd: string) => {
@@ -315,18 +299,32 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
               </button>
             </div>
 
-            <div className="mt-3 flex items-center space-x-2">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
                   fileInputRef.current?.click();
                 }}
-                className="px-3 py-1 rounded-full bg-white border border-gray-200 shadow-2xs text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center space-x-1.5 active:scale-95 transition"
+                className="px-3 py-1 rounded-full bg-white border border-gray-200 shadow-2xs text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center space-x-1.5 active:scale-95 transition cursor-pointer"
               >
                 <Upload className="w-3 h-3 text-pink-500" />
                 <span>Upload Photo</span>
               </button>
+
+              {avatar && avatar.startsWith('data:image/') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setCropImageSrc(rawSelectedAvatar || avatar);
+                  }}
+                  className="px-3 py-1 rounded-full bg-indigo-100/80 text-indigo-700 text-xs font-semibold hover:bg-indigo-200/80 flex items-center space-x-1.5 active:scale-95 transition cursor-pointer"
+                >
+                  <Crop className="w-3 h-3" />
+                  <span>Zoom / Crop</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -334,7 +332,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
                   soundEngine.playClick();
                   setShowAvatarPresets(!showAvatarPresets);
                 }}
-                className="px-3 py-1 rounded-full bg-pink-100/80 text-pink-700 text-xs font-semibold hover:bg-pink-200/80 flex items-center space-x-1.5 active:scale-95 transition"
+                className="px-3 py-1 rounded-full bg-pink-100/80 text-pink-700 text-xs font-semibold hover:bg-pink-200/80 flex items-center space-x-1.5 active:scale-95 transition cursor-pointer"
               >
                 <Sparkles className="w-3 h-3" />
                 <span>Presets</span>
@@ -346,7 +344,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
                   soundEngine.playClick();
                   setShowCustomUrlInput(!showCustomUrlInput);
                 }}
-                className="px-3 py-1 rounded-full bg-white border border-gray-200 shadow-2xs text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center space-x-1.5 active:scale-95 transition"
+                className="px-3 py-1 rounded-full bg-white border border-gray-200 shadow-2xs text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center space-x-1.5 active:scale-95 transition cursor-pointer"
               >
                 <Globe className="w-3 h-3 text-purple-500" />
                 <span>URL</span>
@@ -688,6 +686,14 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
           </button>
         </div>
       </div>
+
+      {/* Interactive Zoom / Crop DP Modal */}
+      <AvatarCropModal
+        isOpen={Boolean(cropImageSrc)}
+        imageSrc={cropImageSrc}
+        onCancel={() => setCropImageSrc(null)}
+        onConfirm={handleCropConfirm}
+      />
     </div>
   );
 };

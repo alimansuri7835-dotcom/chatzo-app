@@ -20,11 +20,13 @@ import { useApp } from '../../context/AppContext';
 import { soundEngine } from '../../utils/soundEffects';
 import { getRoomDp } from '../../data/mockData';
 import { RoomLevelBadge, RoomLevelEmblem } from '../common/RoomLevelBadge';
+import { GiftWallGrid } from '../common/GiftWallGrid';
 import {
   ROOM_LEVELS,
   calculateRoomLevelProgress,
   clampRoomLevel,
   getRoomLevelConfig,
+  getSafeRoomPoints,
 } from '../../config/roomLevels';
 
 interface RoomDetailModalProps {
@@ -56,7 +58,7 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
 
   const [copiedId, setCopiedId] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [activeTab, setActiveTab] = useState<'profile' | 'tasks' | 'perks'>('tasks');
+  const [activeTab, setActiveTab] = useState<'profile' | 'tasks' | 'perks' | 'gift_wall'>('tasks');
 
   if (!isOpen || !activeRoom) return null;
 
@@ -67,7 +69,7 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
   const isSeated = mySeatIndex !== null;
 
   // Level & Points stats (Lv.0 starter -> Lv.20 cumulative progression)
-  const roomPoints = Math.max(0, Math.floor(Number(activeRoom.roomPoints ?? activeRoom.exp ?? 0) || 0));
+  const roomPoints = getSafeRoomPoints(activeRoom);
   const levelProgress = calculateRoomLevelProgress(roomPoints);
   const storedLevel = clampRoomLevel(Number(activeRoom.level ?? activeRoom.roomLevel ?? 0) || 0);
   const level = Math.max(storedLevel, levelProgress.currentLevel);
@@ -357,7 +359,22 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
               }`}
             >
               <Crown className={`w-3.5 h-3.5 ${activeTab === 'perks' ? 'text-amber-300' : 'text-[#F59E0B]'}`} />
-              <span>Room Lv.{level} Perks</span>
+              <span>Lv.{level} Perks</span>
+            </button>
+
+            <button
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveTab('gift_wall');
+              }}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer ${
+                activeTab === 'gift_wall'
+                  ? 'bg-gradient-to-r from-[#4C1D95] to-[#D97706] text-white shadow-xs'
+                  : 'text-[#64748B] hover:text-[#0F172A]'
+              }`}
+            >
+              <Gift className={`w-3.5 h-3.5 ${activeTab === 'gift_wall' ? 'text-amber-200' : 'text-purple-600'}`} />
+              <span>Gift Wall</span>
             </button>
           </div>
 
@@ -608,6 +625,15 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
                 </div>
               ))}
             </div>
+          )}
+
+          {/* TAB 3: TRANSACTIONAL ROOM GIFT WALL */}
+          {activeTab === 'gift_wall' && (
+            <GiftWallGrid
+              scope="room"
+              targetId={activeRoom.id}
+              emptyText="No gifts received in this room yet"
+            />
           )}
         </div>
 

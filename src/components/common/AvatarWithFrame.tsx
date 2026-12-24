@@ -18,8 +18,21 @@ import { WaveformColorDef, getWaveformColorForVolume } from '../../hooks/useVoic
 import { resolveEffectiveVipFrame } from '../../utils/vipHelper';
 import { resolveValidUserAvatarFrame, isInventoryItemExpired } from '../../utils/inventoryHelper';
 import { DEFAULT_AVATAR_DATA_URI } from '../../utils/freshPlaceholders';
+import {
+  FrameStudioConfig,
+  STATIC_FRAME_OUTER_FADE_MASK,
+  clampFrameNameOffset,
+  clampFrameScale,
+  detectFrameStudioMediaType,
+  findActiveStudioFrameByIdOrUrl,
+  isFrameAnimatedType,
+  isFrameVideoType,
+  isValidHttpsUrl,
+  useStudioFramesCatalog,
+} from '../../services/frameStudioService';
+import { StudioAnimatedFrameRenderer } from './StudioAnimatedFrameRenderer';
 
-export const SUPER_ADMIN_ROYAL_FRAME_URL = '/assets/aistudio/super_admin_9a135bce.mp4';
+export const SUPER_ADMIN_ROYAL_FRAME_URL = '';
 
 export { getUserOfficialRoleFrame };
 
@@ -63,6 +76,8 @@ interface AvatarWithFrameProps {
   speakingColorDef?: WaveformColorDef;
   isSuperAdmin?: boolean;
   officialRole?: UserRoleType | OfficialUserRole | null;
+  /** Optional direct URL-only Frame Studio configuration (live preview & cards). */
+  studioFrame?: FrameStudioConfig | null;
 }
 
 export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
@@ -95,6 +110,7 @@ export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
   speakingColorDef,
   isSuperAdmin = false,
   officialRole,
+  studioFrame: studioFrameProp,
 }) => {
   // Gracefully read user custom frames and backpack expiry if within AppContext
   let userCustomFrames: CustomAvatarFrameDef[] = [];
@@ -123,6 +139,12 @@ export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
   const frameId = isCurrentContextUser
     ? resolveValidUserAvatarFrame(contextUser, rawFrameIdProp, vipLevel)
     : resolveEffectiveVipFrame(rawFrameIdProp, vipLevel);
+
+  const studioFramesCatalog = useStudioFramesCatalog();
+  const resolvedStudioFrame: FrameStudioConfig | null =
+    studioFrameProp && isValidHttpsUrl(studioFrameProp.url)
+      ? studioFrameProp
+      : findActiveStudioFrameByIdOrUrl(studioFramesCatalog, rawFrameIdProp || frameId);
 
   const explicitMonthlyTopFrame = resolveMonthlyTopFrame(rawFrameIdProp);
   const activeMonthlyTopFrame =
@@ -373,8 +395,169 @@ export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
         ...(hasFixedDpSize ? { width: `${fixedDpSizePx}px`, height: `${fixedDpSizePx}px` } : {}),
       }}
     >
-      {/* ━━━━━━━━━━━━━━━━━━━━ EXCLUSIVE OFFICIAL ROLE ANIMATED VIDEO AVATAR FRAMES ━━━━━━━━━━━━━━━━━━━━ */}
-      {activeOfficialRoleFrame ? (
+      {/* ━━━━━━━━━━━━━━━━━━━━ URL-ONLY FRAME STUDIO RENDERER (MP4/WebM Ring Mask & Static Outer Fade) ━━━━━━━━━━━━━━━━━━━━ */}
+      {resolvedStudioFrame ? (
+        <div className="relative w-full h-full flex items-center justify-center overflow-visible bg-transparent">
+          {/* Circular user avatar underneath */}
+          <div
+            className={`relative z-10 rounded-full overflow-hidden flex items-center justify-center shrink-0 bg-transparent transition-all duration-150 ${
+              hasFixedDpSize ? 'w-full h-full' : config.avatar
+            } ${
+              isSpeaking ? `ring-2 ${activeSpeakingColor.ringBorder}` : ''
+            } ${avatarClassName}`}
+            style={{
+              background: 'transparent',
+              boxShadow: isSpeaking
+                ? `0 0 ${Math.round(14 + (speakingVolume ?? 0.5) * 22)}px ${activeSpeakingColor.glowColor}`
+                : undefined,
+            }}
+          >
+            <img
+              src={resolvedAvatarSrc}
+              alt={name}
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-cover rounded-full select-none"
+              referrerPolicy="no-referrer"
+              loading="eager"
+            />
+          </div>
+
+          {children && (
+            <div
+              className={`absolute z-30 rounded-full flex items-center justify-center shrink-0 pointer-events-none overflow-visible ${
+                hasFixedDpSize ? 'w-full h-full' : config.avatar
+              }`}
+            >
+              {children}
+            </div>
+          )}
+
+          {/* Overlaid HTTPS frame with pointer-events-none */}
+          <div
+            className="absolute z-20 pointer-events-none flex items-center justify-center bg-transparent overflow-visible"
+            style={
+              hasFixedDpSize
+                ? {
+                    width: '140%',
+                    height: '140%',
+                    left: '50%',
+                    top: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    background: 'transparent',
+                  }
+                : { inset: 0, width: '100%', height: '100%', background: 'transparent' }
+            }
+          >
+            {(() => {
+              const effectiveMediaType = detectFrameStudioMediaType(
+                resolvedStudioFrame.url,
+                resolvedStudioFrame.mediaType
+              );
+              const safeScale = clampFrameScale(resolvedStudioFrame.frameScale);
+              const isAnimated = isFrameAnimatedType(effectiveMediaType);
+              const fallbackOn =
+                typeof resolvedStudioFrame.removeBlackBgFallback === 'boolean'
+                  ? resolvedStudioFrame.removeBlackBgFallback
+                  : isFrameVideoType(effectiveMediaType)
+                  ? resolvedStudioFrame.useVideoBlend !== false
+                  : false;
+
+              if (isAnimated) {
+                return (
+                  <StudioAnimatedFrameRenderer
+                    url={resolvedStudioFrame.url}
+                    mediaType={effectiveMediaType}
+                    name={resolvedStudioFrame.name}
+                    maskInnerPct={resolvedStudioFrame.maskInnerPct}
+                    maskOuterPct={resolvedStudioFrame.maskOuterPct}
+                    removeBlackBgFallback={fallbackOn}
+                    frameScale={safeScale}
+                  />
+                );
+              }
+
+              // Static PNG frame — preserve existing outer radial fade and apply center transform scale.
+              return (
+                <img
+                  key={resolvedStudioFrame.url}
+                  src={resolvedStudioFrame.url}
+                  alt={resolvedStudioFrame.name || 'Avatar Frame'}
+                  className="w-full h-full object-contain pointer-events-none select-none bg-transparent"
+                  style={{
+                    background: 'transparent',
+                    transform: `scale(${safeScale})`,
+                    transformOrigin: 'center center',
+                    maskImage: STATIC_FRAME_OUTER_FADE_MASK,
+                    WebkitMaskImage: STATIC_FRAME_OUTER_FADE_MASK,
+                  }}
+                  referrerPolicy="no-referrer"
+                />
+              );
+            })()}
+
+            {/* Purple ribbon frame name overlay synced with frameScale and custom Y/X offsets */}
+            {resolvedStudioFrame.showNameOverlay === true &&
+              Boolean(resolvedStudioFrame.name?.trim()) &&
+              (() => {
+                const safeScale = clampFrameScale(resolvedStudioFrame.frameScale);
+                const offsetX = clampFrameNameOffset(resolvedStudioFrame.nameOffsetX);
+                const offsetY = clampFrameNameOffset(resolvedStudioFrame.nameOffsetY);
+                const frameBoxPx = hasFixedDpSize
+                  ? (fixedDpSizePx || 40) * 1.4
+                  : size === 'xs'
+                  ? 44
+                  : size === 'sm'
+                  ? 56
+                  : size === 'md'
+                  ? 72
+                  : size === 'lg'
+                  ? 96
+                  : size === 'xl'
+                  ? 112
+                  : 144;
+                const ribbonFontSizePx = Math.max(
+                  4.5,
+                  Math.min(13.5, Math.round(frameBoxPx * 0.112 * 10) / 10)
+                );
+                const isCompact = ribbonFontSizePx < 7;
+
+                return (
+                  <div
+                    className="absolute inset-0 z-20 pointer-events-none overflow-visible"
+                    style={{
+                      transform: `scale(${safeScale})`,
+                      transformOrigin: 'center center',
+                    }}
+                  >
+                    <span
+                      className="absolute left-1/2 bottom-[15%] z-20 pointer-events-none max-w-[68%] truncate font-serif font-bold text-[#FFFDF5] leading-none tracking-[0.02em] text-center whitespace-nowrap rounded-full"
+                      style={{
+                        left: `calc(50% + ${offsetX}%)`,
+                        bottom: `calc(15% + ${offsetY}%)`,
+                        transform: 'translateX(-50%)',
+                        fontSize: `${ribbonFontSizePx}px`,
+                        padding: isCompact
+                          ? `${Math.max(1, ribbonFontSizePx * 0.2)}px ${Math.max(2.5, ribbonFontSizePx * 0.48)}px`
+                          : `${Math.max(1.5, ribbonFontSizePx * 0.24)}px ${Math.max(4, ribbonFontSizePx * 0.6)}px`,
+                        background:
+                          'linear-gradient(180deg, #6D28D9 0%, #4C1D95 52%, #2E1065 100%)',
+                        border: `${isCompact ? '0.6px' : '1px'} solid rgba(251, 191, 36, 0.85)`,
+                        boxShadow:
+                          '0 1px 4px rgba(46, 16, 101, 0.72), 0 0 6px rgba(245, 158, 11, 0.42), inset 0 0.5px 0 rgba(255, 253, 245, 0.35)',
+                        textShadow:
+                          '0 0 1px #2E1065, 0 0 2px #4C1D95, 0 1px 2px rgba(46, 16, 101, 0.95), 0 0 5px rgba(245, 158, 11, 0.65)',
+                        WebkitTextStroke: isCompact ? '0.14px #3B0764' : '0.28px #3B0764',
+                        paintOrder: 'stroke fill',
+                      }}
+                    >
+                      {resolvedStudioFrame.name!.trim()}
+                    </span>
+                  </div>
+                );
+              })()}
+          </div>
+        </div>
+      ) : activeOfficialRoleFrame ? (
         <div
           className={`relative w-full h-full flex items-center justify-center overflow-visible ${
             hasFixedDpSize ? '' : size === 'sm' ? 'scale-[1.32]' : size === 'xs' ? 'scale-[1.24]' : ''

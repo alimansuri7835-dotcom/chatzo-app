@@ -78,37 +78,8 @@ export const BAG_CATEGORIES: {
   },
 ];
 
-// 1st Recharge Bonus Rewards (1 Week / 7 Days): Entry Video + Animated Avatar Frame
-export const INITIAL_BAG_ITEMS: BagItem[] = [
-  {
-    id: 'cyber_car_entry',
-    name: 'Crimson Corvette Supercar',
-    category: 'entrance-effect',
-    rarity: 'SVIP',
-    icon: '',
-    videoUrl: '/assets/aistudio/1st-recharge-entry_8sW6y6B1_f251da4e.mp4',
-    animationUrl: '/assets/aistudio/1st-recharge-entry_8sW6y6B1_f251da4e.mp4',
-    accentColor: 'from-red-500 via-orange-500 to-amber-400',
-    description: '1st Recharge Bonus (1 Week) — Crimson Corvette C8 Supercar Room Entry Effect.',
-    expiresIn: '7 Days (1st Recharge)',
-    distributionMethod: 'recharge',
-    bonusTargetRequirement: '1st Recharge Bonus (1 Week)',
-  },
-  {
-    id: 'frame-first-recharge',
-    name: 'First Recharge Royal Frame',
-    category: 'avatar-frame',
-    rarity: 'SVIP',
-    icon: '👑',
-    videoUrl: '/assets/aistudio/eslamusser_ssspin.io_1796456651_54ed48b0.mp4',
-    animationUrl: '/assets/aistudio/eslamusser_ssspin.io_1796456651_54ed48b0.mp4',
-    accentColor: 'from-amber-400 via-red-500 to-yellow-500',
-    description: '1st Recharge Bonus (1 Week) — Animated Imperial Crown & Treasure Chests Avatar Frame.',
-    expiresIn: '7 Days (1st Recharge)',
-    distributionMethod: 'recharge',
-    bonusTargetRequirement: '1st Recharge Bonus (1 Week)',
-  },
-];
+// All bundled frames and entry effects removed per user request
+export const INITIAL_BAG_ITEMS: BagItem[] = [];
 
 export const getBagItemById = (id?: string): BagItem | undefined => {
   if (!id) return undefined;

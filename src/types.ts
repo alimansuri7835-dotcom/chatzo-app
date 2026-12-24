@@ -635,6 +635,8 @@ export interface Room {
   cardThemeId?: string;
   /** Real-time flag synced to Firestore when PickMe is active in this chatroom */
   isPickMeActive?: boolean;
+  /** Real-time PickMe round state (selections, matches, status) synced to Firestore */
+  activePickMeRound?: PickMeRound | null;
   /** Real-time active Fun Game synced to Firestore (ludo, sheep_fight, pool_game, fruit_cut) */
   activeFunGame?: 'ludo' | 'sheep_fight' | 'pool_game' | 'fruit_cut' | null;
   activeFunGameLabel?: string | null;
@@ -998,7 +1000,9 @@ export interface GiftItem {
   senderReceiverConfig?: SenderReceiverOverlayConfig;
   // Master Admin Console (78350001) Gifts Section Configuration
   displayMode?: 'full_screen' | 'half_screen';
-  broadcastScope?: 'room_only' | 'global';
+  broadcastScope?: 'room_only' | 'global' | 'global_and_room';
+  bannerStyle?: 'royal_gold' | 'cp_neon' | 'vip_crown';
+  comboWindowMs?: number;
   durationMode?: 'auto' | '3' | '5' | '8' | '10';
   fadeOutDuration?: 0.4 | 0.6 | 1.0 | number;
   showOnGiftWall?: boolean;
@@ -1006,7 +1010,21 @@ export interface GiftItem {
   frameStyle?: 'royal_gold' | 'neon_cyber' | 'romantic_rose' | 'crystal_glass' | 'minimal' | 'none';
   stageOverlayEnabled?: boolean;
   autoCleanup?: boolean;
+  // URL-only Gift Add Studio fields
+  mediaType?: 'mp4' | 'webm' | 'gif' | 'webp' | 'png';
+  iconUrl?: string;
+  animUrl?: string;
+  durationMs?: number;
+  fadeEnabled?: boolean;
+  fadeTop?: number;
+  fadeBottom?: number;
+  fadeLeft?: number;
+  fadeRight?: number;
+  lumaThreshold?: number;
+  lumaSoftness?: number;
   aiPromptNote?: string;
+  diamonds?: number;
+  showInGlobalChatroom?: boolean;
 }
 
 export type SenderReceiverOverlayStyle =
@@ -1095,19 +1113,23 @@ export interface GiftCategoryDef {
 export interface ActiveGiftAnimation {
   id: string;
   senderId?: string;
+  senderUniqueId?: string;
   senderName: string;
   senderAvatar: string;
   senderLevel?: number;
   senderVipTier?: VipTier;
   senderFrame?: string;
   receiverId?: string;
+  receiverUniqueId?: string;
   receiverName: string;
   receiverAvatar?: string;
   receiverLevel?: number;
   receiverVipTier?: VipTier;
   receiverFrame?: string;
+  isAllSeats?: boolean;
   gift: GiftItem;
   combo: number;
+  comboPulseKey?: number;
   isFullScreen?: boolean;
   showSenderReceiverName?: boolean;
   senderReceiverConfig?: SenderReceiverOverlayConfig;

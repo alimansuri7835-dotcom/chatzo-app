@@ -2,7 +2,9 @@ import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import {
   calculateRoomLevelProgress,
+  clampRoomLevel,
   getRoomTaskDifficultyTier,
+  getSafeRoomPoints,
   RoomDailyTaskDefinition,
   RoomDailyTaskId,
 } from '../config/roomLevels';
@@ -27,18 +29,27 @@ export function createEmptyRoomDailyStats(dateKey: string = getTodayDateKey()): 
 }
 
 /**
- * Normalizes stored `dailyRoomStats`. If the dateKey does not match today's 24h cycle (`YYYY-MM-DD`),
- * automatically returns fresh zeroed daily stats WITHOUT ever resetting cumulative `roomPoints` or `roomLevel`.
+ * Normalizes stored `dailyRoomStats`.
+ * - Cumulative `roomPoints`, `exp`, and `roomLevel` are NEVER reset.
+ * - On date rollover (`dateKey !== todayKey`), ALL unfinished task progress carries over from the
+ *   previous day so the room continues exactly where it left off. Only tasks that were already
+ *   completed & claimed refresh for the new day so the room can keep earning XP to level up.
  */
 export function normalizeRoomDailyStats(
   rawStats?: Partial<RoomDailyCycleStats> | null,
   todayKey: string = getTodayDateKey()
 ): RoomDailyCycleStats {
-  if (!rawStats || rawStats.dateKey !== todayKey) {
+  if (!rawStats || typeof rawStats !== 'object') {
     return createEmptyRoomDailyStats(todayKey);
   }
 
-  const contributors: RoomDailyGiftContributor[] = Array.isArray(rawStats.contributors)
+  const isSameDay = rawStats.dateKey === todayKey;
+  const completedTaskIdsRaw = Array.isArray(rawStats.completedTaskIds)
+    ? Array.from(new Set(rawStats.completedTaskIds.map((id) => String(id)).filter(Boolean)))
+    : [];
+  const completedSet = new Set(completedTaskIdsRaw);
+
+  const normalizedContributors: RoomDailyGiftContributor[] = Array.isArray(rawStats.contributors)
     ? rawStats.contributors
         .filter((c) => c && typeof c.userId === 'string' && c.userId.length > 0)
         .map((c) => ({
@@ -54,26 +65,36 @@ export function normalizeRoomDailyStats(
         .slice(0, MAX_DAILY_CONTRIBUTORS)
     : [];
 
-  const uniqueJoinUserIds = Array.isArray(rawStats.uniqueJoinUserIds)
+  const normalizedJoinIds = Array.isArray(rawStats.uniqueJoinUserIds)
     ? Array.from(new Set(rawStats.uniqueJoinUserIds.map((id) => String(id)).filter(Boolean))).slice(
         0,
         MAX_UNIQUE_JOIN_IDS
       )
     : [];
 
-  const completedTaskIds = Array.isArray(rawStats.completedTaskIds)
-    ? Array.from(new Set(rawStats.completedTaskIds.map((id) => String(id)).filter(Boolean)))
-    : [];
+  const keepGifts = isSameDay || !completedSet.has('daily_room_gifts');
+  const keepTime = isSameDay || !completedSet.has('combined_room_time');
+  const keepJoins = isSameDay || !completedSet.has('unique_room_joins');
+  const keepHostGift = isSameDay || !completedSet.has('host_daily_gift');
+  const keepChests = isSameDay || !completedSet.has('chest_box_open');
 
   return {
     dateKey: todayKey,
-    dailyGiftDiamonds: Math.max(0, Math.floor(Number(rawStats.dailyGiftDiamonds) || 0)),
-    contributors,
-    uniqueJoinUserIds,
-    combinedActiveMinutes: Math.max(0, Math.floor(Number(rawStats.combinedActiveMinutes) || 0)),
-    hostDailyGiftDiamonds: Math.max(0, Math.floor(Number(rawStats.hostDailyGiftDiamonds) || 0)),
-    chestsOpenedToday: Math.max(0, Math.floor(Number(rawStats.chestsOpenedToday) || 0)),
-    completedTaskIds,
+    dailyGiftDiamonds: keepGifts
+      ? Math.max(0, Math.floor(Number(rawStats.dailyGiftDiamonds) || 0))
+      : 0,
+    contributors: keepGifts ? normalizedContributors : [],
+    uniqueJoinUserIds: keepJoins ? normalizedJoinIds : [],
+    combinedActiveMinutes: keepTime
+      ? Math.max(0, Math.floor(Number(rawStats.combinedActiveMinutes) || 0))
+      : 0,
+    hostDailyGiftDiamonds: keepHostGift
+      ? Math.max(0, Math.floor(Number(rawStats.hostDailyGiftDiamonds) || 0))
+      : 0,
+    chestsOpenedToday: keepChests
+      ? Math.max(0, Math.floor(Number(rawStats.chestsOpenedToday) || 0))
+      : 0,
+    completedTaskIds: isSameDay ? completedTaskIdsRaw : [],
     updatedAtMs: Number(rawStats.updatedAtMs) || Date.now(),
   };
 }
@@ -182,14 +203,7 @@ interface RoomMutationOptions {
 }
 
 function getEffectiveRoomPointsFromDoc(data: Record<string, any> | undefined): number {
-  if (!data) return 0;
-  if (typeof data.roomPoints === 'number' && Number.isFinite(data.roomPoints) && data.roomPoints >= 0) {
-    return Math.floor(data.roomPoints);
-  }
-  if (typeof data.exp === 'number' && Number.isFinite(data.exp) && data.exp >= 0) {
-    return Math.floor(data.exp);
-  }
-  return 0;
+  return getSafeRoomPoints(data);
 }
 
 function compactAvatarForContributor(avatar?: string): string {
@@ -219,12 +233,18 @@ export async function mutateRoomProgressAndDailyStats(
       const data = snap.data() as Record<string, any>;
       const prevPoints = getEffectiveRoomPointsFromDoc(data);
       const prevProgress = calculateRoomLevelProgress(prevPoints);
-      const prevLevel = prevProgress.currentLevel;
+      const storedPrevLevel = clampRoomLevel(Number(data.level ?? data.roomLevel ?? 0) || 0);
+      const prevLevel = Math.max(storedPrevLevel, prevProgress.currentLevel);
 
       const stats = normalizeRoomDailyStats(data.dailyRoomStats, todayKey);
-      // STRICT TASK-ONLY ROOM XP: roomPoints & roomLevel ONLY increase when a daily room task is completed.
+      // STRICT TASK-ONLY ROOM XP: roomPoints & roomLevel ONLY increase when a room task is completed.
+      // Unfinished task progress carries over into the next day instead of resetting to 0.
       let pointsDelta = 0;
-      let dailyStatsChanged = data.dailyRoomStats?.dateKey !== todayKey;
+      const fieldsOutOfSync =
+        Number(data.roomPoints) !== prevPoints ||
+        Number(data.exp) !== prevPoints ||
+        Number(data.nextLevelExp) !== prevProgress.nextLevelPoints;
+      let dailyStatsChanged = data.dailyRoomStats?.dateKey !== todayKey || fieldsOutOfSync;
 
       // 1. Gift event: tracks 24h room gift diamonds, contributor leaderboard, & host gift progress toward daily tasks
       //    (does NOT directly add raw gift diamonds to roomPoints)
@@ -333,9 +353,9 @@ export async function mutateRoomProgressAndDailyStats(
       }
 
       stats.updatedAtMs = Date.now();
-      const nextPoints = prevPoints + pointsDelta;
+      const nextPoints = Math.max(prevPoints, prevPoints + Math.max(0, pointsDelta));
       const nextProgress = calculateRoomLevelProgress(nextPoints);
-      const nextLevel = nextProgress.currentLevel;
+      const nextLevel = Math.max(prevLevel, nextProgress.currentLevel);
 
       const isOfficialChatroom = Boolean(options.isOfficialChatroom || data.isOfficialChatroom || roomId === 'chatzo_official_room');
       const isOfficialOffice = !isOfficialChatroom && Boolean(options.isOfficialOffice || data.isOfficialOffice);

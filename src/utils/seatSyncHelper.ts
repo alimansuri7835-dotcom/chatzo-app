@@ -1,5 +1,5 @@
 import { CHATZO_OFFICIAL_ROOM_ID, CHATZO_OFFICIAL_SEAT_COUNT } from '../config/officialChatroom';
-import { calculateRoomLevelProgress, clampRoomLevel } from '../config/roomLevels';
+import { calculateRoomLevelProgress, clampRoomLevel, getSafeRoomPoints } from '../config/roomLevels';
 import type { Room, Seat, User } from '../types';
 import { DEFAULT_AVATAR_DATA_URI } from './freshPlaceholders';
 import { getSeatCapacityForRoomLevel } from './vipHelper';
@@ -800,7 +800,7 @@ export function getRoomRenderSeatCount(room: Room | null | undefined, currentRoo
   const highestOccupied = getHighestOccupiedSeatIndex(room.seats);
   return resolveConsistentSeatCapacity({
     roomId: room.id,
-    roomPoints: Number(room.roomPoints ?? room.exp ?? 0),
+    roomPoints: getSafeRoomPoints(room),
     roomLevel: currentRoomLevel,
     storedSeatCapacity: Number(room.seatCapacity || 0),
     isOfficialChatroom: Boolean(room.isOfficialChatroom),

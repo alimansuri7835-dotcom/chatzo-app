@@ -37,6 +37,7 @@ import {
 } from '../tournament/TeamBadge';
 import { AVATAR_BADGES_CATALOG } from '../../data/avatarCustomizationData';
 import { INITIAL_BAG_ITEMS } from '../../data/bagItems';
+import { EntryOverlay } from './EntryOverlay';
 import {
   Mic,
   MicOff,
@@ -125,10 +126,10 @@ import {
   ChestBoxTierNumber,
   normalizeChestState,
   getNextChestTier,
+  getBoxProgress,
   getClaimableChestTiersForUser,
   getChestTierConfig,
-  getChestCycleRemainingMs,
-  formatChestCountdownHMS,
+  formatChestOpenCountdownMMSS,
   hasChestCycleExpired,
 } from '../../utils/chestBoxConfig';
 import { InviteUserModal } from './InviteUserModal';
@@ -164,6 +165,7 @@ import {
   calculateRoomLevelProgress,
   clampRoomLevel,
   getRoomLevelConfig,
+  getSafeRoomPoints,
 } from '../../config/roomLevels';
 import { evaluateRoomDailyTasks, recordRoomActiveMinute } from '../../services/roomLevelService';
 import { RoomDailyContributorsModal } from './RoomDailyContributorsModal';
@@ -730,8 +732,6 @@ const RoomChestFloatingWidget: React.FC<{
   }, [roomId, chestState, chestClockMs, onDismissPopupKey]);
 
   const liveChest = normalizeChestState(chestState, chestClockMs);
-  const remainingCycleMs = getChestCycleRemainingMs(liveChest, chestClockMs);
-  const cycleCountdownLabel = formatChestCountdownHMS(remainingCycleMs);
   const claimableTiers = getClaimableChestTiersForUser(liveChest, currentUserId, chestClockMs);
   const nextTier = getNextChestTier(liveChest);
   const allOpened =
@@ -742,6 +742,22 @@ const RoomChestFloatingWidget: React.FC<{
   const latestClaimableTier = hasClaimable
     ? claimableTiers[claimableTiers.length - 1]
     : null;
+  const latestOpenedAt = latestClaimableTier
+    ? Number(liveChest.openedAtByTier?.[String(latestClaimableTier)] || 0)
+    : 0;
+  const latestCountdownEndsAt = latestClaimableTier
+    ? Number(
+        liveChest.countdownEndsAtByTier?.[String(latestClaimableTier)] ||
+          (latestOpenedAt > 0 ? latestOpenedAt + 120_000 : 0)
+      )
+    : 0;
+  const isOpenWaitActive = Boolean(
+    latestClaimableTier && latestCountdownEndsAt > 0 && chestClockMs < latestCountdownEndsAt
+  );
+  const isReadyToClaim = Boolean(hasClaimable && !isOpenWaitActive);
+  const openWaitLabel = isOpenWaitActive
+    ? formatChestOpenCountdownMMSS(latestCountdownEndsAt, chestClockMs)
+    : '';
   const activeDisplayTier = latestClaimableTier
     ? getChestTierConfig(latestClaimableTier)
     : nextTier;
@@ -751,9 +767,8 @@ const RoomChestFloatingWidget: React.FC<{
   const showSourceRoomChestPopup =
     Boolean(latestClaimableTier) && !dismissedChestPopupKeys.includes(popupKey);
 
-  const pct = allOpened
-    ? 100
-    : Math.min(100, Math.round((liveChest.progressCoins / nextTier.targetCoins) * 100));
+  const nextBoxProg = getBoxProgress(nextTier.tier, liveChest.progressCoins);
+  const pct = allOpened ? 100 : nextBoxProg.percent;
   const formatCompact = (n: number) =>
     n >= 1000 ? `${Number((n / 1000).toFixed(n % 1000 === 0 ? 0 : 1))}K` : `${n}`;
 
@@ -797,14 +812,20 @@ const RoomChestFloatingWidget: React.FC<{
           <div className="relative z-10 mt-2 flex justify-end">
             <button
               type="button"
+              disabled={isOpenWaitActive}
               onClick={() => {
+                if (isOpenWaitActive) return;
                 soundEngine.playClick();
                 if (popupKey) onDismissPopupKey(popupKey);
                 onQueueOpenTier(latestClaimableTier);
               }}
-              className="w-full py-1.5 px-3 rounded-full bg-gradient-to-b from-[#FFF59D] via-[#F59E0B] to-[#B45309] hover:brightness-110 active:scale-95 border border-[#FEF08A] text-[#2A0845] text-[11px] font-black tracking-wide shadow-sm transition cursor-pointer text-center"
+              className={`w-full py-1.5 px-3 rounded-full border text-[11px] font-black tracking-wide shadow-sm transition text-center ${
+                isOpenWaitActive
+                  ? 'bg-indigo-900/70 border-indigo-300/60 text-indigo-100 cursor-not-allowed tabular-nums'
+                  : 'bg-gradient-to-b from-[#FFF59D] via-[#F59E0B] to-[#B45309] hover:brightness-110 active:scale-95 border-[#FEF08A] text-[#2A0845] cursor-pointer'
+              }`}
             >
-              Open
+              {isOpenWaitActive ? `⏳ ${openWaitLabel}` : 'Open & Claim'}
             </button>
           </div>
         </div>
@@ -814,18 +835,24 @@ const RoomChestFloatingWidget: React.FC<{
         type="button"
         onClick={() => {
           soundEngine.playClick();
-          if (latestClaimableTier) {
+          if (latestClaimableTier && isReadyToClaim) {
             onQueueOpenTier(latestClaimableTier);
           } else {
             onOpenChestModal();
           }
         }}
         className="group relative flex flex-col items-center cursor-pointer active:scale-95 transition-transform"
-        title={`Click to check Chest Box #${activeDisplayTier.tier} Details (${liveChest.progressCoins.toLocaleString()} / ${nextTier.targetCoins.toLocaleString()}) • 24h Reset: ${cycleCountdownLabel}`}
+        title={
+          isOpenWaitActive
+            ? `Chest Box #${activeDisplayTier.tier} opened! Claim unlocks in ${openWaitLabel}`
+            : isReadyToClaim
+            ? `Chest Box #${activeDisplayTier.tier} is ready! Tap to claim diamonds`
+            : `Click to check Chest Box #${activeDisplayTier.tier} Details (${nextBoxProg.current.toLocaleString()} / ${nextTier.targetCoins.toLocaleString()})`
+        }
       >
         <div
           className={`relative w-14 h-14 rounded-2xl bg-slate-900 border-2 ${activeDisplayTier.borderColor} overflow-hidden shadow-[0_6px_18px_rgba(15,23,42,0.35)] ${
-            hasClaimable ? 'animate-bounce' : 'group-hover:scale-105 transition-transform'
+            isReadyToClaim ? 'animate-bounce' : 'group-hover:scale-105 transition-transform'
           }`}
         >
           <img
@@ -836,20 +863,24 @@ const RoomChestFloatingWidget: React.FC<{
           <span className="absolute top-0.5 left-0.5 px-1 py-[0.5px] rounded-md bg-white/95 border border-amber-300 text-[8px] font-black text-amber-800 leading-none">
             #{activeDisplayTier.tier}
           </span>
-          {hasClaimable && (
+          {isReadyToClaim && (
             <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white animate-ping" />
           )}
         </div>
 
         <div
           className={`-mt-2 relative z-10 px-2 py-0.5 rounded-full border text-[8.5px] font-black leading-none shadow-sm whitespace-nowrap tabular-nums ${
-            hasClaimable
+            isReadyToClaim
               ? 'bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 border-white text-slate-950 animate-pulse'
+              : isOpenWaitActive
+              ? 'bg-indigo-600 border-indigo-200 text-white'
               : 'bg-white border-amber-300 text-amber-800'
           }`}
         >
-          {hasClaimable
+          {isReadyToClaim
             ? `CLAIM 💎`
+            : isOpenWaitActive
+            ? `OPENED`
             : allOpened
             ? `ALL OPEN ✓`
             : `BOX ${nextTier.tier} • ${pct}%`}
@@ -864,13 +895,15 @@ const RoomChestFloatingWidget: React.FC<{
               />
             </div>
             <span className="text-[7.5px] font-black text-[#0F172A] tabular-nums mt-0.5 bg-white/95 px-1.5 py-[1px] rounded-full border border-amber-200/80 leading-none">
-              {formatCompact(liveChest.progressCoins)}/{nextTier.shortLabel}
+              {formatCompact(nextBoxProg.current)}/{nextTier.shortLabel}
             </span>
           </div>
         )}
-        <span className="text-[7px] font-extrabold text-[#4F46E5] tabular-nums leading-none mt-0.5 bg-white/90 px-1.5 py-[1px] rounded-full border border-indigo-200/80">
-          ⏳ {cycleCountdownLabel}
-        </span>
+        {isOpenWaitActive && (
+          <span className="text-[7.5px] font-black text-[#4F46E5] tabular-nums leading-none mt-0.5 bg-white/95 px-1.5 py-[1px] rounded-full border border-indigo-200/90 shadow-xs">
+            ⏳ {openWaitLabel}
+          </span>
+        )}
       </button>
     </div>
   );
@@ -1348,7 +1381,13 @@ const RoomActiveGamesLayer: React.FC<RoomActiveGamesLayerProps> = ({
           moduleName="Ludo Royale Arena"
           onClose={() => onSetDismissedLudoSessionId(liveLudoSession.sessionId)}
         >
-          <div className="pointer-events-none fixed inset-0 z-85 flex items-center justify-center px-2 pt-13 pb-16">
+          <div
+            className="pointer-events-none fixed inset-0 z-[47] flex items-center justify-center px-2"
+            style={{
+              paddingTop: 'calc(var(--safe-top) + 3.5rem)',
+              paddingBottom: 'calc(var(--safe-bottom) + 4.25rem)',
+            }}
+          >
             <div className="pointer-events-auto w-full max-w-[390px] max-h-full flex flex-col">
               <LudoChatRoomView
                 roomId={activeRoom?.id || 'room-1024'}
@@ -1473,6 +1512,8 @@ const PartyRoomInner: React.FC = () => {
     setIsRoomDetailOpen,
     activeVipEntrance,
     dismissVipEntrance,
+    activeQueuedEntry,
+    advanceEntryQueue,
     triggerVipEntrance,
     sendOfficialAdminMessage,
     latestLuckyBagGrab,
@@ -3224,10 +3265,7 @@ const PartyRoomInner: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [activeRoom?.id, user?.id]);
 
-  const roomPoints = Math.max(
-    0,
-    Math.floor(Number(activeRoom?.roomPoints ?? activeRoom?.exp ?? 0) || 0)
-  );
+  const roomPoints = getSafeRoomPoints(activeRoom);
   const roomLevelProgress = calculateRoomLevelProgress(roomPoints);
   const storedLiveRoomLevel = clampRoomLevel(
     Number(activeRoom?.level ?? activeRoom?.roomLevel ?? 0) || 0
@@ -3405,7 +3443,7 @@ const PartyRoomInner: React.FC = () => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className={`party-room-screen no-scrollbar relative w-full h-screen h-[100dvh] flex flex-col justify-between overflow-hidden select-none ${
+      className={`party-room-screen no-scrollbar relative w-full h-[100dvh] max-h-[100dvh] safe-area-x flex flex-col justify-between overflow-hidden select-none ${
         hasPhotoWallpaper ? 'bg-slate-950 text-[#0F172A]' : 'bg-[#F8FAFC] text-[#0F172A]'
       }`}
     >
@@ -3418,12 +3456,12 @@ const PartyRoomInner: React.FC = () => {
           {/* 1. CHATROOM BACKGROUND - Soft airy pastel sky/lavender stage */}
           <ScenicNightBackground customWallpaper={activeRoom.wallpaper} themeId={activeRoom.theme} />
 
-          {/* Foreground Container */}
-          <div className="relative z-10 flex-1 flex flex-col min-h-0 w-full max-w-md mx-auto h-full pb-2">
+          {/* Foreground Container (no z-index so header/bottom bar and z-50 modals stack directly above overlays) */}
+          <div className="relative flex-1 flex flex-col min-h-0 w-full max-w-md mx-auto h-full">
         {/* ========================================================= */}
         {/* 2 & 3. TOP ROOM HEADER */}
         {/* ========================================================= */}
-        <header className="pt-2 px-3 flex items-start justify-between">
+        <header className="relative z-[48] pointer-events-auto safe-area-top px-3 flex items-start justify-between">
           {/* TOP LEFT ROOM HEADER */}
           <div className="flex flex-col space-y-1.5 min-w-0 flex-1 mr-2">
             {/* Main Row: Chatroom DP + Info + Today's Daily Diamond Pill with Gold +⚡ Charge Indicator */}
@@ -3737,7 +3775,10 @@ const PartyRoomInner: React.FC = () => {
 
         {/* LIVE ROOM ENTRY / EXIT FLOATING BANNER (Always visible above stage whenever any user enters or leaves) */}
         {liveEntryBanner && (
-          <div className="fixed top-14 left-1/2 -translate-x-1/2 z-[95] px-3 w-full max-w-md flex items-center justify-center pointer-events-none">
+          <div
+            className="fixed left-1/2 -translate-x-1/2 z-[95] px-3 w-full max-w-md flex items-center justify-center pointer-events-none"
+            style={{ top: 'calc(var(--safe-top) + 4rem)' }}
+          >
             <div
               className={`inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full text-white border border-white/40 shadow-xl animate-fade-in ${
                 liveEntryBanner.kind === 'leave'
@@ -3794,7 +3835,10 @@ const PartyRoomInner: React.FC = () => {
         {/* NON-INTRUSIVE FLOATING MOBILE / PWA AUTOPLAY UNLOCK PILL AT TOP OF ROOM */}
         {(isVoicePlaybackBlocked ||
           (roomMusic.musicState.isPlaying && roomMusic.isAutoplayBlocked)) && (
-          <div className="fixed top-14 left-1/2 -translate-x-1/2 z-[90] pointer-events-auto">
+          <div
+            className="fixed left-1/2 -translate-x-1/2 z-[90] pointer-events-auto"
+            style={{ top: 'calc(var(--safe-top) + 4rem)' }}
+          >
             <button
               type="button"
               onClick={() => {
@@ -3821,7 +3865,10 @@ const PartyRoomInner: React.FC = () => {
 
         {/* USER-FRIENDLY MICROPHONE PERMISSION DENIED / UNAVAILABLE PROMPT (LISTENING CONTINUES) */}
         {micPermissionError && (
-          <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[92] w-[calc(100%-2rem)] max-w-sm pointer-events-auto">
+          <div
+            className="fixed left-1/2 -translate-x-1/2 z-[92] w-[calc(100%-2rem)] max-w-sm pointer-events-auto"
+            style={{ bottom: 'calc(var(--safe-bottom) + 4.5rem)' }}
+          >
             <div className="rounded-2xl bg-slate-950/95 text-white p-3.5 shadow-2xl border border-amber-400/40">
               <div className="flex items-start justify-between gap-2.5">
                 <div className="flex items-start space-x-2.5 min-w-0">
@@ -5424,7 +5471,7 @@ const PartyRoomInner: React.FC = () => {
         {/* ========================================================= */}
         {/* 9. BOTTOM CONTROL BAR (ONLY THE SPECIFIED CONTROLS) */}
         {/* ========================================================= */}
-        <div className="px-3 pt-1">
+        <div className="relative z-[48] pointer-events-auto px-3 pt-1 safe-area-bottom">
           <div className="flex items-center justify-between">
             {/* Left/Middle Controls: Speaker, Chat, Mic, Inbox, Tools */}
             <div className="flex items-center space-x-2.5 sm:space-x-3">
@@ -5608,25 +5655,40 @@ const PartyRoomInner: React.FC = () => {
                       </motion.div>
 
                       <div className="relative z-10 w-8 h-8 flex items-center justify-center -mt-1">
-                        {activeGiftCombo.gift.thumbnailUrl &&
-                        (activeGiftCombo.gift.thumbnailUrl.startsWith('http') ||
-                          activeGiftCombo.gift.thumbnailUrl.startsWith('/assets/') ||
-                          activeGiftCombo.gift.thumbnailUrl.startsWith('data:image')) ? (
-                          <img
-                            src={activeGiftCombo.gift.thumbnailUrl}
-                            alt={activeGiftCombo.gift.name}
-                            className="w-7 h-7 object-contain"
-                          />
-                        ) : (
-                          <div className="scale-75">
-                            <GiftVisualIcon
-                              id={activeGiftCombo.gift.id}
-                              name={activeGiftCombo.gift.name}
-                              icon={activeGiftCombo.gift.icon}
-                              size={34}
-                            />
-                          </div>
-                        )}
+                        {(() => {
+                          const comboGift = activeGiftCombo.gift as any;
+                          const comboSrc = String(
+                            comboGift.iconUrl ||
+                              comboGift.animUrl ||
+                              comboGift.thumbnailUrl ||
+                              comboGift.imageUrl ||
+                              (typeof comboGift.icon === 'string' &&
+                              (comboGift.icon.startsWith('http') ||
+                                comboGift.icon.startsWith('/assets/') ||
+                                comboGift.icon.startsWith('data:image'))
+                                ? comboGift.icon
+                                : '')
+                          ).trim();
+                          if (comboSrc) {
+                            return (
+                              <img
+                                src={comboSrc}
+                                alt={activeGiftCombo.gift.name}
+                                className="w-7 h-7 object-contain bg-transparent"
+                              />
+                            );
+                          }
+                          return (
+                            <div className="scale-75">
+                              <GiftVisualIcon
+                                id={activeGiftCombo.gift.id}
+                                name={activeGiftCombo.gift.name}
+                                icon={activeGiftCombo.gift.icon}
+                                size={34}
+                              />
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <span className="relative z-10 -mt-0.5 px-1.5 py-0.2 rounded-full bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white text-[7.5px] font-black tracking-wider uppercase shadow-sm">
@@ -6445,6 +6507,14 @@ const PartyRoomInner: React.FC = () => {
         <VipEntranceOverlay
           entrance={activeVipEntrance}
           onDismiss={dismissVipEntrance}
+        />
+      )}
+
+      {/* Entry Studio FIFO Playback Overlay */}
+      {!isBubbleShooterOpen && activeQueuedEntry && activeQueuedEntry.roomId === activeRoom?.id && (
+        <EntryOverlay
+          playback={activeQueuedEntry}
+          onComplete={advanceEntryQueue}
         />
       )}
 

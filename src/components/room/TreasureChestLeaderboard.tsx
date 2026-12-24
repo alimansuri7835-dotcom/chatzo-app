@@ -28,6 +28,7 @@ import {
   getChestTierConfig,
   getClaimableChestTiersForUser,
   getDetectedUserTimeZone,
+  getBoxProgress,
   getNextChestTier,
   normalizeChestState,
 } from '../../utils/chestBoxConfig';
@@ -200,14 +201,11 @@ export const TreasureChestLeaderboard: React.FC<TreasureChestLeaderboardProps> =
         chestState.openedTiers.includes(1) &&
         chestState.openedTiers.includes(2) &&
         chestState.openedTiers.includes(3);
-      const runningProgressCoins = chestState.progressCoins;
+      const nextBoxProg = getBoxProgress(nextTierCfg.tier, chestState.progressCoins);
+      const runningProgressCoins = allThreeOpened ? nextTierCfg.targetCoins : nextBoxProg.current;
       const runningTargetCoins = nextTierCfg.targetCoins;
-      const runningPercent = allThreeOpened
-        ? 100
-        : Math.min(100, Math.round((runningProgressCoins / runningTargetCoins) * 100));
-      const remainingCoins = allThreeOpened
-        ? 0
-        : Math.max(0, runningTargetCoins - runningProgressCoins);
+      const runningPercent = allThreeOpened ? 100 : nextBoxProg.percent;
+      const remainingCoins = allThreeOpened ? 0 : nextBoxProg.remaining;
 
       const openedCountByTier: Record<ChestBoxTierNumber, number> = { 1: 0, 2: 0, 3: 0 };
       let totalOpenedValue24h = 0;

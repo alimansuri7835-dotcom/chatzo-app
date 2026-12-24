@@ -33,6 +33,7 @@ import { RoomPasswordUnlockModal } from './components/room/RoomPasswordUnlockMod
 import { ActiveRoomMiniBar } from './components/layout/ActiveRoomMiniBar';
 import { AdminGiftManagementScreen } from './components/admin/AdminGiftManagementScreen';
 import { GlobalGiftBroadcast } from './components/room/GlobalGiftBroadcast';
+import { GlobalGiftTicker } from './components/room/GlobalGiftTicker';
 import { GlobalChestBroadcastBanner } from './components/room/GlobalChestBroadcastBanner';
 import { GlobalRelationshipCelebrationOverlay } from './components/room/GlobalRelationshipCelebrationOverlay';
 import { VipGlobalBroadcast } from './components/room/VipGlobalBroadcast';
@@ -125,7 +126,7 @@ const AppContent: React.FC = () => {
   if (!isAuthenticated) {
     if (isAuthLoading) {
       return (
-        <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col items-center justify-center font-sans antialiased gap-3">
+        <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0F172A] flex flex-col items-center justify-center font-sans antialiased gap-3">
           <Toast />
           <img
             src={CHATZO_LOGO_URL}
@@ -138,7 +139,7 @@ const AppContent: React.FC = () => {
       );
     }
     return (
-      <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans antialiased">
+      <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans antialiased">
         <Toast />
         <PWAUpdateBanner />
         <OfflineIndicator />
@@ -157,7 +158,7 @@ const AppContent: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen ${
+      className={`min-h-[100dvh] ${
         currentScreen === 'profile'
           ? 'bg-gradient-to-br from-[#EEF2FF] via-[#F4F1FF] to-[#E0F2FE] text-[#0F172A]'
           : currentScreen === 'relationships'
@@ -212,6 +213,40 @@ const AppContent: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Global Chatroom Flying Gift Ticker (URL-only Gift Studio global_and_room feed) */}
+      <GlobalGiftTicker
+        currentRoomId={activeRoom?.id || null}
+        onOpenRoom={(roomId, roomName, record) => {
+          if (!roomId) return;
+          if (activeRoom && activeRoom.id !== roomId) {
+            leaveRoom();
+          }
+          const target =
+            rooms.find((r) => r.id === roomId) ||
+            ({
+              id: roomId,
+              title: roomName || 'Chatzo Live',
+              category: 'Party',
+              host: {
+                id: record.senderId || 'host',
+                name: record.senderName || 'Host',
+                username: 'host',
+                avatar: record.senderAvatar || '',
+                coins: 0,
+                diamonds: 0,
+                level: 1,
+                badges: [],
+              },
+              onlineCount: 1,
+              seatCapacity: 10,
+              seats: [],
+            } as any);
+          if (target) {
+            enterRoom(target);
+          }
+        }}
+      />
 
       {/* Global Real-Time Gift, Chest & VIP Broadcast Announcement Banners (Strictly ONLY visible inside an active Chatroom) */}
       {isUserInActiveChatroom && (
@@ -481,7 +516,7 @@ const AppContent: React.FC = () => {
               <div
                 className={
                   !isRoomMinimized && (currentScreen === 'room' || currentScreen === 'party-room')
-                    ? 'block w-full'
+                    ? 'block w-full h-[100dvh] overflow-hidden'
                     : 'hidden'
                 }
                 aria-hidden={
@@ -543,7 +578,7 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#F8FAFC] text-[#0F172A] p-6 text-center space-y-4">
+        <div className="min-h-[100dvh] w-full flex flex-col items-center justify-center bg-[#F8FAFC] text-[#0F172A] p-6 text-center space-y-4">
           <img
             src={CHATZO_LOGO_URL}
             alt="Chatzo"

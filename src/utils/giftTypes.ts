@@ -26,6 +26,7 @@ export function hasAnimatedGiftMedia(gift: GiftItem | ManagedGift | null | undef
   if (!gift) return false;
   const g = gift as ManagedGift;
   const assetType = String(g.assetType || '').toLowerCase();
+  const studioMediaType = String((g as any).mediaType || '').toLowerCase();
   const animUrl = String(g.animationUrl || '').toLowerCase();
   const videoUrl = String(g.videoUrl || '').toLowerCase();
   const svgaUrl = String(g.svgaUrl || '').toLowerCase();
@@ -34,12 +35,20 @@ export function hasAnimatedGiftMedia(gift: GiftItem | ManagedGift | null | undef
   const jsonUrl = String(g.jsonUrl || '').toLowerCase();
   const movUrl = String(g.movUrl || '').toLowerCase();
   const gifUrl = String(g.gifUrl || '').toLowerCase();
+  const isUrlStudioGift =
+    animUrl.startsWith('https://') &&
+    (studioMediaType === 'mp4' ||
+      studioMediaType === 'webm' ||
+      studioMediaType === 'gif' ||
+      studioMediaType === 'webp' ||
+      studioMediaType === 'png');
   const hasExplicitStageImage =
     Boolean(g.stageOverlayEnabled || g.fullScreenEffect) &&
     Boolean(g.gifUrl || g.webpUrl || g.imageUrl || g.thumbnailUrl || animUrl);
 
   return Boolean(
-    videoUrl ||
+    isUrlStudioGift ||
+      videoUrl ||
       svgaUrl ||
       vapUrl ||
       pagUrl ||
@@ -66,6 +75,55 @@ export function hasAnimatedGiftMedia(gift: GiftItem | ManagedGift | null | undef
       animUrl.startsWith('data:video') ||
       animUrl.startsWith('data:application')
   );
+}
+
+export const COMBO_RAIN_DIAMOND_THRESHOLD = 99;
+
+/**
+ * Resolves a gift's unit price in Diamonds across studio and legacy gift formats.
+ * In Chatzo, 1 Diamond = 10 Coins (and Gift Add Studio stores Diamonds directly in `price`).
+ */
+export function getGiftDiamondPrice(gift: GiftItem | ManagedGift | null | undefined): number {
+  if (!gift) return 0;
+  const g = gift as any;
+  if (typeof g.diamonds === 'number' && Number.isFinite(g.diamonds) && g.diamonds > 0) {
+    return g.diamonds;
+  }
+  if (typeof gift.diamondPrice === 'number' && Number.isFinite(gift.diamondPrice) && gift.diamondPrice > 0) {
+    return gift.diamondPrice;
+  }
+  const mediaType = String(g.mediaType || '').toLowerCase();
+  const isStudioPriceInDiamonds =
+    g.createdBy === '78350001' ||
+    mediaType === 'mp4' ||
+    mediaType === 'webm' ||
+    mediaType === 'gif' ||
+    mediaType === 'webp' ||
+    mediaType === 'png';
+  if (isStudioPriceInDiamonds && typeof gift.price === 'number' && Number.isFinite(gift.price) && gift.price > 0) {
+    return gift.price;
+  }
+  if (typeof gift.coinPrice === 'number' && Number.isFinite(gift.coinPrice) && gift.coinPrice > 0) {
+    return Math.round(gift.coinPrice / 10);
+  }
+  if (typeof gift.price === 'number' && Number.isFinite(gift.price) && gift.price > 0) {
+    return gift.price >= 1000 ? Math.round(gift.price / 10) : gift.price;
+  }
+  return 0;
+}
+
+export const COMBO_RAIN_COUNT_THRESHOLD = 99;
+
+/**
+ * Returns true ONLY when the sent/stacked gift combo count reaches >= 99 (e.g. x99, x520, x1314).
+ * Sending a single gift (x1) or any combo below 99 keeps its normal animation regardless of diamond price.
+ */
+export function isComboRainGift(
+  gift: GiftItem | ManagedGift | null | undefined,
+  combo: number = 1
+): boolean {
+  if (!gift) return false;
+  return Number(combo || 0) >= COMBO_RAIN_COUNT_THRESHOLD;
 }
 
 /**

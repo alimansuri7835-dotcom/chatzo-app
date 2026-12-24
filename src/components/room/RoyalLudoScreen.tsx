@@ -467,8 +467,8 @@ const DicePipFallbackBadge: React.FC<{ value: number; isRolling: boolean }> = ({
 
   return (
     <div
-      className={`w-10 h-10 rounded-xl p-1.5 grid grid-cols-3 grid-rows-3 place-items-center border-2 border-[#fef08a] shadow-[0_6px_14px_rgba(0,0,0,0.65),inset_0_2px_4px_rgba(255,255,255,0.75)] ${
-        isRolling ? 'animate-spin' : ''
+      className={`w-10 h-10 rounded-xl p-1.5 grid grid-cols-3 grid-rows-3 place-items-center border-2 border-[#fef08a] shadow-[0_6px_14px_rgba(0,0,0,0.65),inset_0_2px_4px_rgba(255,255,255,0.75)] will-change-transform ${
+        isRolling ? 'animate-[ludoDiceRollSmooth_0.55s_linear_infinite]' : ''
       }`}
       style={{
         background: 'linear-gradient(145deg, #fef08a 0%, #f59e0b 48%, #b45309 100%)',
@@ -491,12 +491,14 @@ const DicePipFallbackBadge: React.FC<{ value: number; isRolling: boolean }> = ({
 const DicePipFace: React.FC<{ value: number; isRolling: boolean }> = ({ value, isRolling }) => {
   if (isRolling) {
     return (
-      <SafeAssetImage
-        src="/assets/ludo/dice_roll.png"
-        alt="Rolling dice"
-        className="w-11 h-11 object-contain animate-spin drop-shadow-[0_6px_14px_rgba(250,204,21,0.8)]"
-        fallbackNode={<DicePipFallbackBadge value={value} isRolling={true} />}
-      />
+      <div className="w-11 h-11 flex items-center justify-center will-change-transform animate-[ludoDiceRollSmooth_0.55s_linear_infinite]">
+        <SafeAssetImage
+          src="/assets/ludo/dice_roll.png"
+          alt="Rolling dice"
+          className="w-11 h-11 object-contain"
+          fallbackNode={<DicePipFallbackBadge value={value} isRolling={false} />}
+        />
+      </div>
     );
   }
   if (value === 6) {
@@ -1879,7 +1881,7 @@ export const RoyalLudoScreen: React.FC<RoyalLudoScreenProps> = ({
           turnStepRef.current = 'move';
           setTurnTimer(12);
         }
-      }, 280);
+      }, 580);
     },
     [
       advanceTurn,

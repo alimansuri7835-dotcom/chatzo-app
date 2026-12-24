@@ -55,6 +55,12 @@ import {
   OFFICIAL_ENTRY_EFFECT_IDS,
 } from '../config/officialRoleFrames';
 import {
+  calculateRoomLevelProgress,
+  clampRoomLevel,
+  getRoomNextLevelExp,
+  getSafeRoomPoints,
+} from '../config/roomLevels';
+import {
   CHATZO_OFFICIAL_ROOM_ID,
   CHATZO_OFFICIAL_MAIN_ADMIN_ID,
   CHATZO_OFFICIAL_SEAT_COUNT,
@@ -2150,8 +2156,10 @@ export async function ensureChatzoOfficialRoomInFirestore(
           hostAvatar: host.avatar,
           seats: initialSeats,
           level: CHATZO_OFFICIAL_ROOM_LEVEL,
+          roomLevel: CHATZO_OFFICIAL_ROOM_LEVEL,
           exp: 0,
-          nextLevelExp: 100000,
+          roomPoints: 0,
+          nextLevelExp: getRoomNextLevelExp(CHATZO_OFFICIAL_ROOM_LEVEL),
           roomLevelResetV1: true,
           seatCapacity: CHATZO_OFFICIAL_SEAT_COUNT,
           onlineCount: 1,
@@ -2215,10 +2223,25 @@ export async function ensureChatzoOfficialRoomInFirestore(
       patch.isLive = true;
       needsUpdate = true;
     }
-    if (data.roomLevelResetV1 !== true) {
-      patch.level = 0;
-      patch.exp = 0;
-      patch.nextLevelExp = 100000;
+    const preservedPoints = getSafeRoomPoints(data);
+    const preservedProgress = calculateRoomLevelProgress(preservedPoints);
+    const preservedLevel = Math.max(
+      clampRoomLevel(Number(data.level ?? data.roomLevel ?? 0) || 0),
+      preservedProgress.currentLevel
+    );
+    if (
+      data.roomLevelResetV1 !== true ||
+      Number(data.roomPoints) !== preservedPoints ||
+      Number(data.exp) !== preservedPoints ||
+      Number(data.level) !== preservedLevel ||
+      Number(data.roomLevel) !== preservedLevel ||
+      Number(data.nextLevelExp) !== preservedProgress.nextLevelPoints
+    ) {
+      patch.level = preservedLevel;
+      patch.roomLevel = preservedLevel;
+      patch.exp = preservedPoints;
+      patch.roomPoints = preservedPoints;
+      patch.nextLevelExp = preservedProgress.nextLevelPoints;
       patch.roomLevelResetV1 = true;
       needsUpdate = true;
     }
@@ -2373,6 +2396,13 @@ export async function createLiveChatroom(hostUser: User, roomTitle?: string): Pr
     locked: false,
   }));
 
+  const preservedPoints = getSafeRoomPoints(existingRoomData);
+  const preservedProgress = calculateRoomLevelProgress(preservedPoints);
+  const preservedLevel = Math.max(
+    clampRoomLevel(Number(existingRoomData?.level ?? existingRoomData?.roomLevel ?? 0) || 0),
+    preservedProgress.currentLevel
+  );
+
   await setDoc(
     doc(db, ROOMS_COLLECTION, roomId),
     stripUndefinedDeep({
@@ -2386,13 +2416,13 @@ export async function createLiveChatroom(hostUser: User, roomTitle?: string): Pr
       isRealUserRoom: true,
       seats: initialSeats,
       category: existingRoomData?.category || 'Party',
-      level: existingRoomData?.roomLevelResetV1 === true ? Math.max(0, Number(existingRoomData?.level) || 0) : 0,
-      exp: existingRoomData?.roomLevelResetV1 === true ? Math.max(0, Number(existingRoomData?.exp) || 0) : 0,
-      nextLevelExp:
-        existingRoomData?.roomLevelResetV1 === true
-          ? Number(existingRoomData?.nextLevelExp) || 100000
-          : 100000,
+      level: preservedLevel,
+      roomLevel: preservedLevel,
+      exp: preservedPoints,
+      roomPoints: preservedPoints,
+      nextLevelExp: preservedProgress.nextLevelPoints,
       roomLevelResetV1: true,
+      ...(existingRoomData?.dailyRoomStats ? { dailyRoomStats: existingRoomData.dailyRoomStats } : {}),
       seatCapacity: seatCount,
       ...(existingRoomData?.createdAt ? {} : { createdAt: serverTimestamp() }),
       updatedAt: serverTimestamp(),

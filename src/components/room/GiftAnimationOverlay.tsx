@@ -1,9 +1,20 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { useApp } from '../../context/AppContext';
-import { Volume2, VolumeX, Gem } from 'lucide-react';
+import { Volume2, VolumeX, Gem, Crown, Gift, Sparkles, Users } from 'lucide-react';
 import { soundEngine } from '../../utils/soundEffects';
 import { UniversalGiftPlayer, detectGiftFormat } from '../common/UniversalGiftPlayer';
-import { isLuxuryGift, hasAnimatedGiftMedia } from '../../utils/giftTypes';
+import { isLuxuryGift, hasAnimatedGiftMedia, isComboRainGift } from '../../utils/giftTypes';
+import { ComboRainGiftOverlay } from './ComboRainGiftOverlay';
+import {
+  isGiftStudioItem,
+  isGiftStudioVideoType,
+} from '../../services/giftAddStudioService';
+import { GiftFourSideFeatherMask } from '../common/GiftFourSideFeatherMask';
+import { AlphaKeyGiftMedia } from '../common/AlphaKeyGiftMedia';
+import { shouldDefaultRemoveBlackBg } from '../../utils/giftLumaMatte';
+import { AvatarWithFrame } from '../common/AvatarWithFrame';
+import { DEFAULT_AVATAR_DATA_URI } from '../../utils/freshPlaceholders';
 
 const FRAME_STAGE_BORDER_CLASS: Record<string, string> = {
   royal_gold: 'border-2 border-amber-400/70 shadow-[0_0_28px_rgba(245,158,11,0.35)] rounded-[28px]',
@@ -28,8 +39,12 @@ export const GiftAnimationOverlay: React.FC = () => {
   const [isFadingOut, setIsFadingOut] = useState(false);
   const [senderImgFailed, setSenderImgFailed] = useState(false);
   const [receiverImgFailed, setReceiverImgFailed] = useState(false);
+  const [bannerVideoFailed, setBannerVideoFailed] = useState(false);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
+  const [studioIconFailed, setStudioIconFailed] = useState(false);
   const customAudioRef = useRef<HTMLAudioElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const bannerVideoRef = useRef<HTMLVideoElement | null>(null);
   const fadeTimerRef = useRef<number | null>(null);
   const dismissTimerRef = useRef<number | null>(null);
   const watchdogTimerRef = useRef<number | null>(null);
@@ -66,6 +81,14 @@ export const GiftAnimationOverlay: React.FC = () => {
         vEl.pause();
         vEl.removeAttribute('src');
         vEl.load();
+      } catch {}
+    }
+    const bvEl = bannerVideoRef.current;
+    if (bvEl) {
+      try {
+        bvEl.pause();
+        bvEl.removeAttribute('src');
+        bvEl.load();
       } catch {}
     }
     const aEl = customAudioRef.current;
@@ -123,6 +146,9 @@ export const GiftAnimationOverlay: React.FC = () => {
     setIsFadedIn(fadeInMs === 0);
     setSenderImgFailed(false);
     setReceiverImgFailed(false);
+    setBannerVideoFailed(false);
+    setBannerImgFailed(false);
+    setStudioIconFailed(false);
     clearAllTimers();
 
     if (!activeGiftAnimation || !activeGiftAnimation.gift) return;
@@ -134,19 +160,30 @@ export const GiftAnimationOverlay: React.FC = () => {
     }
 
     const currentGift = activeGiftAnimation.gift;
-    const explicitAnimDur = Number(
-      currentGift.animationDuration ??
-        (currentGift.durationMode && currentGift.durationMode !== 'auto'
-          ? Number(currentGift.durationMode)
-          : currentGift.duration || 0)
-    );
+    const studioDurationMs = Number((currentGift as any).durationMs || 0);
+    const explicitAnimDur =
+      studioDurationMs > 0
+        ? studioDurationMs / 1000
+        : Number(
+            currentGift.animationDuration ??
+              (currentGift.durationMode && currentGift.durationMode !== 'auto'
+                ? Number(currentGift.durationMode)
+                : currentGift.duration || 0)
+          );
     const hasVideoSource = Boolean(
       currentGift.videoUrl ||
         currentGift.movUrl ||
+        isGiftStudioVideoType((currentGift as any).mediaType) ||
         (currentGift.animationUrl && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(currentGift.animationUrl))
     );
     const targetDurationSec =
-      explicitAnimDur > 0 ? explicitAnimDur : hasVideoSource ? 16 : 5;
+      explicitAnimDur > 0
+        ? explicitAnimDur
+        : hasVideoSource
+        ? 16
+        : isComboRainGift(currentGift, activeGiftAnimation.combo)
+        ? 3.8
+        : 3.5;
 
     scheduleEndTimers(targetDurationSec);
 
@@ -166,7 +203,11 @@ export const GiftAnimationOverlay: React.FC = () => {
     if (!activeGiftAnimation || !activeGiftAnimation.gift) return;
 
     const currentGift = activeGiftAnimation.gift;
-    if (!isLuxuryGift(currentGift, activeGiftAnimation.combo)) return;
+    if (
+      !isLuxuryGift(currentGift, activeGiftAnimation.combo) &&
+      !isComboRainGift(currentGift, activeGiftAnimation.combo)
+    )
+      return;
 
     const customAudioUrl = currentGift.audioUrl || currentGift.soundUrl;
     const hasNativeVideoSound = Boolean(
@@ -212,8 +253,9 @@ export const GiftAnimationOverlay: React.FC = () => {
 
   const gift = activeGiftAnimation.gift;
 
-  // Strictly only render overlay for genuine animated video/SVGA/VAP/PAG/JSON/GIF media or explicit stage-configured gifts.
-  if (!hasAnimatedGiftMedia(gift)) return null;
+  // Strictly only render overlay for genuine animated video/SVGA/VAP/PAG/JSON/GIF media,
+  // explicit stage-configured gifts, or combo rain streaks (combo >= 99).
+  if (!hasAnimatedGiftMedia(gift) && !isComboRainGift(gift, activeGiftAnimation.combo)) return null;
 
   const {
     senderId,
@@ -284,6 +326,331 @@ export const GiftAnimationOverlay: React.FC = () => {
       }
     }
   };
+
+  // Exclusive Couple-to-Couple (CP) Video Gift check (kept on dedicated couple display)
+  const isCpVideoGiftCheck =
+    Boolean(gift.cpOnly) ||
+    gift.id === 'gift-cp-candle-love-200k' ||
+    gift.id === 'gift-cp-true-love-150k' ||
+    Boolean(
+      gift.videoUrl &&
+        (gift.videoUrl.includes('1796449780_8f44d1c9') ||
+          gift.videoUrl.includes('1796449843_ce090c59'))
+    );
+
+  // Tier-based Combo Rain effect ONLY when combo count reaches >= 99 (x1..x98 keep normal animation)
+  if (!isCpVideoGiftCheck && isComboRainGift(gift, combo)) {
+    const isAllSeatsGift =
+      Boolean(activeGiftAnimation.isAllSeats) ||
+      String(receiverId || '').toLowerCase() === 'all_seats';
+    const displayReceiverName = isAllSeatsGift ? 'All Seats' : receiverName || '';
+    const handleRainVideoMetadata = (el: HTMLVideoElement) => {
+      if (!Number.isFinite(el.duration) || el.duration <= 0) return;
+      if (gift.durationMode === 'auto' || !gift.animationDuration) {
+        const targetSec = Math.max(1.8, Math.min(24, el.duration));
+        if (!hasTriggeredDismissRef.current) {
+          scheduleEndTimers(targetSec);
+        }
+      }
+    };
+
+    return (
+      <ComboRainGiftOverlay
+        animationId={activeGiftAnimation.id}
+        gift={gift}
+        senderName={senderName || 'Member'}
+        senderAvatar={senderAvatar}
+        receiverName={displayReceiverName}
+        combo={Math.max(1, Number(combo || 1))}
+        comboPulseKey={activeGiftAnimation.comboPulseKey}
+        isMuted={isMuted}
+        onToggleMute={() => setIsMuted((prev) => !prev)}
+        onVideoMetadata={handleRainVideoMetadata}
+        onEnded={triggerSmoothDismiss}
+        onError={forceImmediateDismiss}
+        overlayOpacityStyle={overlayOpacityStyle}
+      />
+    );
+  }
+
+  // 3-Layer Transparent Gift Overlay for URL-only Gift Add Studio gifts
+  if (isGiftStudioItem(gift)) {
+    const studioMediaSrc = String(gift.animationUrl || gift.videoUrl || '').trim();
+    const isVideoStudioGift = isGiftStudioVideoType((gift as any).mediaType);
+    const unitDiamonds = Number(gift.price ?? gift.diamondPrice ?? gift.coinPrice ?? 0);
+    const totalCount = Math.max(1, Number(combo || 1));
+    const isAllSeatsGift =
+      Boolean(activeGiftAnimation.isAllSeats) ||
+      String(receiverId || '').toLowerCase() === 'all_seats';
+    const displayReceiverName = isAllSeatsGift ? 'All Seats' : receiverName || 'Member';
+    const senderSeatUser = activeRoom?.seats?.find(
+      (s) => s?.user?.id === senderId || (senderName && s?.user?.name === senderName)
+    )?.user;
+    const receiverSeatUser = activeRoom?.seats?.find(
+      (s) => s?.user?.id === receiverId || (receiverName && s?.user?.name === receiverName)
+    )?.user;
+    const resolvedSenderFrame =
+      activeGiftAnimation.senderFrame ||
+      senderSeatUser?.avatarFrame ||
+      (senderSeatUser as any)?.activeAvatarFrame ||
+      (activeRoom?.host?.id === senderId ? activeRoom?.host?.avatarFrame : '') ||
+      '';
+    const resolvedReceiverFrame = isAllSeatsGift
+      ? ''
+      : activeGiftAnimation.receiverFrame ||
+        receiverSeatUser?.avatarFrame ||
+        (receiverSeatUser as any)?.activeAvatarFrame ||
+        (activeRoom?.host?.id === receiverId ? activeRoom?.host?.avatarFrame : '') ||
+        '';
+    const resolvedSenderUniqueId =
+      activeGiftAnimation.senderUniqueId ||
+      senderSeatUser?.uniqueId ||
+      (activeRoom?.host?.id === senderId ? activeRoom?.host?.uniqueId : '') ||
+      '';
+    const rawGiftIcon = String(gift.iconUrl || gift.thumbnailUrl || gift.imageUrl || '').trim();
+    const safeGiftIconUrl = rawGiftIcon.startsWith('https://') ? rawGiftIcon : '';
+
+    const studioBannerStyle = gift.bannerStyle || 'royal_gold';
+    const bannerAccentFilter =
+      studioBannerStyle === 'cp_neon'
+        ? 'drop-shadow(0 6px 18px rgba(236,72,153,0.65))'
+        : studioBannerStyle === 'vip_crown'
+        ? 'drop-shadow(0 6px 20px rgba(250,204,21,0.72))'
+        : 'drop-shadow(0 6px 18px rgba(0,0,0,0.7))';
+    const senderInitial = (senderName || 'S').trim().charAt(0).toUpperCase() || 'S';
+    const receiverInitial = displayReceiverName.trim().charAt(0).toUpperCase() || 'R';
+    const studioRemoveBlackBg =
+      typeof gift.removeBlackBg === 'boolean'
+        ? gift.removeBlackBg
+        : shouldDefaultRemoveBlackBg((gift as any).mediaType);
+    const studioLumaThreshold = (gift as any).lumaThreshold;
+    const studioLumaSoftness = (gift as any).lumaSoftness;
+
+    return (
+      <div
+        className="fixed inset-0 z-[42] flex flex-col items-center justify-between px-2 select-none pointer-events-none"
+        style={{
+          ...overlayOpacityStyle,
+          paddingTop: 'calc(var(--safe-top) + 3.75rem)',
+          paddingBottom: 'calc(var(--safe-bottom) + 4rem)',
+        }}
+      >
+        {/* Top Floating Mute Toggle for Video Gifts */}
+        {isVideoStudioGift && (
+          <div
+            className="pointer-events-auto absolute right-3 z-30"
+            style={{ top: 'calc(var(--safe-top) + 4rem)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setIsMuted(!isMuted)}
+              className="p-2 rounded-full bg-black/55 hover:bg-black/75 border border-amber-300/40 text-white transition cursor-pointer"
+              title={isMuted ? 'Unmute' : 'Mute'}
+            >
+              {isMuted ? (
+                <VolumeX className="w-3.5 h-3.5 text-gray-300" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5 text-amber-300" />
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Layer 1 (Top Restored Ornate Banner): Sender Wreath DP + Name/ID | Center Octagon Gift + xCombo Pill | Receiver Blue Frame DP + Name */}
+        <motion.div
+          key={`studio-banner-${activeGiftAnimation.id}`}
+          initial={{ y: -18, opacity: 0, scale: 0.94 }}
+          animate={{ y: 0, opacity: 1, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+          className="relative z-20 w-full max-w-[404px] aspect-[628/216] mx-auto select-none"
+        >
+          <img
+            src="/assets/banners/gift_sender_receiver_banner.webp"
+            alt={`${senderName || 'Sender'} sent ${gift.name} to ${displayReceiverName}`}
+            draggable={false}
+            style={{ filter: bannerAccentFilter }}
+            className="pointer-events-none relative z-[1] w-full h-full object-contain"
+          />
+
+          {/* Left Circular Sender Avatar inside Crowned Gold Wreath */}
+          <div className="pointer-events-none absolute left-[12.50%] top-[49.31%] -translate-x-1/2 -translate-y-1/2 z-[5] w-[9.08%] aspect-square rounded-full overflow-hidden bg-[#1a142e] ring-1 ring-amber-300/35 flex items-center justify-center">
+            {senderAvatar && !senderImgFailed ? (
+              <img
+                src={senderAvatar}
+                alt={senderName || 'Sender'}
+                onError={() => setSenderImgFailed(true)}
+                className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-amber-500/80 via-purple-800 to-indigo-950 flex items-center justify-center text-amber-100 font-black text-[clamp(11px,3.1vw,14px)]">
+                {senderInitial}
+              </div>
+            )}
+          </div>
+
+          {/* Left Sender Name above baked "Sender ->" */}
+          <div className="pointer-events-none absolute left-[21.1%] top-[38.6%] z-[5] w-[17.6%] h-[13.8%] flex items-center overflow-hidden">
+            <span
+              className="w-full truncate font-extrabold text-[clamp(9.5px,2.7vw,12px)] leading-none tracking-wide text-amber-100"
+              style={{
+                textShadow: '0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(245,158,11,0.45)',
+              }}
+            >
+              {senderName || 'Sender'}
+            </span>
+          </div>
+
+          {/* Optional Sender ID tucked cleanly below baked "Sender ->" */}
+          {resolvedSenderUniqueId && (
+            <div className="pointer-events-none absolute left-[21.1%] top-[62.2%] z-[5] w-[17.6%] flex items-center overflow-hidden">
+              <span className="px-1 py-[1px] rounded bg-amber-500/20 border border-amber-300/40 text-amber-200 font-mono font-bold text-[clamp(6.5px,1.9vw,8px)] leading-none truncate">
+                ID {resolvedSenderUniqueId}
+              </span>
+            </div>
+          )}
+
+          {/* Center Octagon Live Gift Effect / HTTPS Icon */}
+          <div
+            className="pointer-events-none absolute left-[50.0%] top-[45.2%] -translate-x-1/2 -translate-y-1/2 z-[5] w-[13.4%] aspect-square flex items-center justify-center overflow-hidden bg-[#181214]"
+            style={{
+              clipPath:
+                'polygon(18% 0%, 82% 0%, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0% 82%, 0% 18%)',
+            }}
+          >
+            {safeGiftIconUrl && !studioIconFailed ? (
+              <img
+                src={safeGiftIconUrl}
+                alt={gift.name}
+                onError={() => setStudioIconFailed(true)}
+                className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : isVideoStudioGift && studioMediaSrc && !bannerVideoFailed ? (
+              <video
+                key={`studio-banner-vid-${activeGiftAnimation.id}`}
+                ref={bannerVideoRef}
+                src={studioMediaSrc}
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                disablePictureInPicture
+                disableRemotePlayback
+                onError={() => setBannerVideoFailed(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : studioMediaSrc && !isVideoStudioGift && !bannerImgFailed ? (
+              <img
+                src={studioMediaSrc}
+                alt={gift.name}
+                onError={() => setBannerImgFailed(true)}
+                className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <Gift className="w-5 h-5 text-amber-300" />
+            )}
+          </div>
+
+          {/* Center Bottom Orange Pill Combo Counter: x{totalCount} */}
+          <div className="pointer-events-none absolute left-[50.0%] top-[73.8%] -translate-x-1/2 -translate-y-1/2 z-[6] w-[8.2%] h-[9.2%] flex items-center justify-center">
+            <motion.span
+              key={`${activeGiftAnimation.id}-combo-${totalCount}-${activeGiftAnimation.comboPulseKey || 0}`}
+              initial={{ scale: 1.5, rotate: -6 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 16 }}
+              className="font-black italic text-[clamp(8.5px,2.4vw,11px)] leading-none tracking-tight text-white tabular-nums"
+              style={{
+                textShadow: '0 1px 2px rgba(120,53,15,0.95), 0 0 4px rgba(180,83,9,0.85)',
+              }}
+            >
+              x{totalCount}
+            </motion.span>
+          </div>
+
+          {/* Right Receiver Name */}
+          <div className="pointer-events-none absolute left-[62.6%] top-[42.2%] z-[5] w-[18.4%] h-[15.2%] flex items-center justify-end overflow-hidden text-right">
+            <span
+              className="w-full truncate font-extrabold text-[clamp(9.5px,2.7vw,12px)] leading-none tracking-wide text-sky-300"
+              style={{
+                textShadow: '0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(56,189,248,0.45)',
+              }}
+            >
+              {displayReceiverName}
+            </span>
+          </div>
+
+          {/* Right Circular Receiver Avatar inside Ornate Blue Frame */}
+          <div className="pointer-events-none absolute left-[87.50%] top-[49.07%] -translate-x-1/2 -translate-y-1/2 z-[5] w-[9.40%] aspect-square rounded-full overflow-hidden bg-[#161220] ring-1 ring-sky-300/35 flex items-center justify-center">
+            {isAllSeatsGift ? (
+              <div className="w-full h-full bg-gradient-to-br from-amber-300 via-yellow-500 to-purple-700 flex items-center justify-center">
+                <Users className="w-[60%] h-[60%] text-[#2E1065]" />
+              </div>
+            ) : receiverAvatar && !receiverImgFailed ? (
+              <img
+                src={receiverAvatar}
+                alt={displayReceiverName}
+                onError={() => setReceiverImgFailed(true)}
+                className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-sky-500/80 via-indigo-800 to-slate-950 flex items-center justify-center text-sky-100 font-black text-[clamp(11px,3.1vw,14px)]">
+                {receiverInitial}
+              </div>
+            )}
+          </div>
+        </motion.div>
+
+        {/* Layer 2 (Center SVG Multiplied Linear 4-Side Edge Fade Mask) */}
+        <div className="relative z-10 flex-1 w-full flex items-center justify-center my-2 isolate">
+          <GiftFourSideFeatherMask
+            fadeEnabled={
+              typeof gift.fadeEnabled === 'boolean'
+                ? gift.fadeEnabled
+                : (gift as any).mediaType !== 'png'
+            }
+            fadeTop={Number(gift.fadeTop ?? 12)}
+            fadeBottom={Number(gift.fadeBottom ?? 12)}
+            fadeLeft={Number(gift.fadeLeft ?? 12)}
+            fadeRight={Number(gift.fadeRight ?? 12)}
+            className="w-full h-full max-w-[460px] max-h-[68vh]"
+          >
+            <AlphaKeyGiftMedia
+              key={activeGiftAnimation.id}
+              src={studioMediaSrc || DEFAULT_AVATAR_DATA_URI}
+              isVideo={isVideoStudioGift}
+              enabled={studioRemoveBlackBg}
+              threshold={studioLumaThreshold}
+              softness={studioLumaSoftness}
+              videoRef={isVideoStudioGift ? videoRef : undefined}
+              autoPlay
+              playsInline
+              loop={false}
+              muted={isMuted}
+              alt={gift.name}
+              onLoadedMetadata={isVideoStudioGift ? handleVideoMetadataSync : undefined}
+              onEnded={isVideoStudioGift ? triggerSmoothDismiss : undefined}
+              onError={forceImmediateDismiss}
+              className="w-full h-full bg-transparent object-contain"
+            />
+          </GiftFourSideFeatherMask>
+        </div>
+
+        {/* Layer 3 (Bottom Pill): Translucent pill showing gift name & price */}
+        <div className="relative z-20 px-4 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-amber-300/45 shadow-lg flex items-center gap-2 text-xs font-black text-amber-100 whitespace-nowrap max-w-[92vw]">
+          <span className="truncate">{gift.name}</span>
+          <span className="text-amber-300/70">•</span>
+          <span className="flex items-center gap-1 text-amber-300 tabular-nums shrink-0">
+            <Gem className="w-3.5 h-3.5" />
+            <span>{unitDiamonds.toLocaleString()} Diamonds</span>
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   // Exclusive Couple-to-Couple (CP) Video Gift Full-Screen Display with Sender & Receiver Name Banner
   const isCpCoupleVideoGift =
@@ -367,7 +734,23 @@ export const GiftAnimationOverlay: React.FC = () => {
               'polygon(18% 0%, 82% 0%, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0% 82%, 0% 18%)',
           }}
         >
-          {activeEffectSrc && !/\.(mp4|webm|mov)(\?|$)/i.test(activeEffectSrc) ? (
+          {activeEffectSrc && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(activeEffectSrc) && !bannerVideoFailed ? (
+            <video
+              key={`banner-vid-${activeGiftAnimation.id}`}
+              ref={bannerVideoRef}
+              src={activeEffectSrc}
+              poster={resolvedGiftImageSrc || undefined}
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="auto"
+              disablePictureInPicture
+              disableRemotePlayback
+              onError={() => setBannerVideoFailed(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : activeEffectSrc && !/\.(mp4|webm|mov|m4v)(\?|$)/i.test(activeEffectSrc) ? (
             <UniversalGiftPlayer
               src={activeEffectSrc}
               format={gift.assetType || detectGiftFormat(activeEffectSrc)}
@@ -378,11 +761,12 @@ export const GiftAnimationOverlay: React.FC = () => {
               className="w-full h-full object-cover"
               alt={gift.name}
             />
-          ) : resolvedGiftImageSrc ? (
+          ) : resolvedGiftImageSrc && !bannerImgFailed ? (
             <img
               src={resolvedGiftImageSrc}
               alt={gift.name}
-              className="w-full h-full object-contain p-0.5"
+              onError={() => setBannerImgFailed(true)}
+              className="w-full h-full object-cover"
               referrerPolicy="no-referrer"
             />
           ) : (
@@ -442,7 +826,7 @@ export const GiftAnimationOverlay: React.FC = () => {
     const cpMediaSrc = gift.videoUrl || gift.animationUrl || '';
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-3 overflow-hidden select-none bg-black/80 pointer-events-none"
+        className="fixed inset-0 z-[42] flex items-center justify-center p-2.5 sm:p-3 overflow-hidden select-none bg-black/80 pointer-events-none"
         style={overlayOpacityStyle}
       >
         <div
@@ -572,7 +956,7 @@ export const GiftAnimationOverlay: React.FC = () => {
     const mediaSrc = gift.videoUrl || gift.animationUrl || '';
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-3 overflow-hidden select-none bg-black/25 pointer-events-none"
+        className="fixed inset-0 z-[42] flex items-center justify-center p-2.5 sm:p-3 overflow-hidden select-none bg-black/25 pointer-events-none"
         style={overlayOpacityStyle}
       >
         <div
@@ -648,7 +1032,7 @@ export const GiftAnimationOverlay: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 overflow-hidden select-none pointer-events-none"
+      className="fixed inset-0 z-[42] flex items-center justify-center p-3 overflow-hidden select-none pointer-events-none"
       style={overlayOpacityStyle}
     >
       <div

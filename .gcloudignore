@@ -1,0 +1,9 @@
+.aistudio/
+.git/
+node_modules/.vite/
+node_modules/.cache/
+coverage/
+*.log
+*.map
+.env
+.DS_Store
